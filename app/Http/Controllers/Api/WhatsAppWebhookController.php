@@ -23,7 +23,7 @@ class WhatsAppWebhookController extends Controller
         $token = $request->query('hub_verify_token') ?? $request->query('hub.verify_token');
         $challenge = $request->query('hub_challenge') ?? $request->query('hub.challenge');
 
-        $expectedToken = Setting::get('whatsapp_verify_token', 'crm_meta_verify_2026');
+        $expectedToken = Setting::get('whatsapp_verify_token') ?: config('services.whatsapp.verify_token', 'crm_meta_verify_2026');
 
         if ($mode === 'subscribe' && $token === $expectedToken) {
             return response((string) $challenge, 200)->header('Content-Type', 'text/plain');

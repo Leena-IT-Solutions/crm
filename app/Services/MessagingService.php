@@ -101,12 +101,12 @@ class MessagingService
 
     protected function dispatchSms(string $to, string $body, ?MessageTemplate $template = null): array
     {
-        $provider = strtolower((string) Setting::get('sms_provider', 'log'));
+        $provider = strtolower((string) (Setting::get('sms_provider') ?: config('services.sms.provider', 'log')));
 
         if ($provider === 'msg91') {
-            $authKey = Setting::get('msg91_auth_key');
-            $senderId = Setting::get('sms_sender_id', 'CRMSMS');
-            $dltTemplateId = $template?->provider_template_id ?: Setting::get('msg91_default_template_id');
+            $authKey = Setting::get('msg91_auth_key') ?: config('services.sms.msg91_auth_key');
+            $senderId = Setting::get('sms_sender_id') ?: config('services.sms.sender_id', 'CRMSMS');
+            $dltTemplateId = $template?->provider_template_id ?: (Setting::get('msg91_default_template_id') ?: config('services.sms.msg91_default_template_id'));
 
             if (! $authKey) {
                 return ['success' => false, 'provider' => 'msg91', 'error' => 'MSG91 auth key not configured in Settings.'];
@@ -130,7 +130,7 @@ class MessagingService
         }
 
         if ($provider === 'fast2sms') {
-            $apiKey = Setting::get('fast2sms_api_key');
+            $apiKey = Setting::get('fast2sms_api_key') ?: config('services.sms.fast2sms_api_key');
             if (! $apiKey) {
                 return ['success' => false, 'provider' => 'fast2sms', 'error' => 'Fast2SMS API key not configured in Settings.'];
             }
@@ -165,11 +165,11 @@ class MessagingService
 
     protected function dispatchWhatsApp(string $to, string $body, ?MessageTemplate $template, Client $client): array
     {
-        $provider = strtolower((string) Setting::get('whatsapp_provider', 'log'));
+        $provider = strtolower((string) (Setting::get('whatsapp_provider') ?: config('services.whatsapp.provider', 'log')));
 
         if ($provider === 'meta_cloud') {
-            $phoneNumberId = Setting::get('whatsapp_phone_number_id');
-            $accessToken = Setting::get('whatsapp_access_token');
+            $phoneNumberId = Setting::get('whatsapp_phone_number_id') ?: config('services.whatsapp.phone_number_id');
+            $accessToken = Setting::get('whatsapp_access_token') ?: config('services.whatsapp.access_token');
 
             if (! $phoneNumberId || ! $accessToken) {
                 return ['success' => false, 'provider' => 'meta_cloud', 'error' => 'Meta WhatsApp Cloud API credentials missing in Settings.'];
