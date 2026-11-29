@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FollowUpController;
 use App\Http\Controllers\Api\MasterController;
 use App\Http\Controllers\Api\MessagingController;
+use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -74,4 +75,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns', [CampaignController::class, 'store']);
     Route::post('/campaigns/{campaign}/run-now', [CampaignController::class, 'runNow']);
     Route::delete('/campaigns/{campaign}', [CampaignController::class, 'destroy']);
+
+    // Reports & Notifications
+    Route::get('/reports', [ReportController::class, 'overview']);
+    Route::get('/notifications', [ReportController::class, 'notifications']);
+    Route::post('/notifications/mark-read', [ReportController::class, 'markNotificationsRead']);
 });

@@ -40,6 +40,14 @@ class LoginForm extends Form
             ]);
         }
 
+        if (! Auth::user()?->is_active) {
+            Auth::guard('web')->logout();
+
+            throw ValidationException::withMessages([
+                'form.email' => 'Your account has been deactivated. Please contact the administrator.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

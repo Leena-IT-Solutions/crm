@@ -38,7 +38,14 @@ class AuthController extends Controller
             ]);
         }
 
-        $tokenName = $request->input('device_name', 'mobile-app');
+        if (! $user->is_active) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Your account is deactivated. Please contact the administrator.',
+            ], 403);
+        }
+
+        $tokenName = $request->input('device_name', 'flutter-crm-app');
         $token = $user->createToken($tokenName)->plainTextToken;
 
         return response()->json([
@@ -46,6 +53,11 @@ class AuthController extends Controller
             'message' => 'Login successful',
             'token' => $token,
             'user' => $user,
+            'permissions' => [
+                'role' => $user->role,
+                'can_view_all_clients' => $user->canViewAllClients(),
+                'is_admin' => $user->isAdmin(),
+            ],
         ]);
     }
 
@@ -67,9 +79,17 @@ class AuthController extends Controller
      */
     public function user(Request $request): JsonResponse
     {
+        $user = $request->user();
+
         return response()->json([
             'status' => true,
-            'user' => $request->user(),
+            'user' => $user,
+            'permissions' => [
+                'role' => $user->role,
+                'can_view_all_clients' => $user->canViewAllClients(),
+                'is_admin' => $user->isAdmin(),
+            ],
+            'unread_notifications_count' => $user->unreadNotifications()->count(),
         ]);
     }
 }

@@ -7,6 +7,8 @@ use App\Livewire\Clients\Show as ClientsShow;
 use App\Livewire\Communications\Index as CommunicationsIndex;
 use App\Livewire\FollowUps\Index as FollowUpsIndex;
 use App\Livewire\Masters\Index as MastersIndex;
+use App\Livewire\Reports\Index as ReportsIndex;
+use App\Livewire\Settings\Index as SettingsIndex;
 use App\Livewire\Templates\Index as TemplatesIndex;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Process;
@@ -35,7 +37,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/communications', CommunicationsIndex::class)->name('communications.index');
     Route::get('/templates', TemplatesIndex::class)->name('templates.index');
     Route::get('/campaigns', CampaignsIndex::class)->name('campaigns.index');
+    Route::get('/reports', ReportsIndex::class)->name('reports.index');
     Route::get('/masters', MastersIndex::class)->name('masters.index');
+    Route::get('/settings', SettingsIndex::class)->name('settings.index');
 
     Route::get('/git-info', function () {
         $basePath = base_path();

@@ -1,0 +1,288 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Campaign;
+use App\Models\Client;
+use App\Models\ClientCategory;
+use App\Models\ClientStatus;
+use App\Models\FollowUp;
+use App\Models\MessageTemplate;
+use App\Models\Setting;
+use App\Models\User;
+use Database\Seeders\CrmMasterSeeder;
+use Database\Seeders\UserSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class CrmWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed([
+            UserSeeder::class,
+            CrmMasterSeeder::class,
+        ]);
+    }
+
+    public function test_sanctum_dual_login_by_email_and_mobile(): void
+    {
+        $resEmail = $this->postJson('/api/login', [
+            'login' => 'sandeep198558@gmail.com',
+            'password' => 'password',
+        ]);
+        $resEmail->assertOk()->assertJsonPath('status', true)->assertJsonStructure(['token', 'user']);
+
+        $resMobile = $this->postJson('/api/login', [
+            'login' => '9769409405',
+            'password' => 'password',
+        ]);
+        $resMobile->assertOk()->assertJsonPath('user.name', 'Leena Adam');
+    }
+
+    public function test_multi_category_client_crud_and_any_all_filtering(): void
+    {
+        $admin = User::where('email', 'sandeep198558@gmail.com')->firstOrFail();
+        Sanctum::actingAs($admin);
+
+        $catSchool = ClientCategory::where('slug', 'school-institute')->firstOrFail();
+        $catVip = ClientCategory::where('slug', 'vip-high-value')->firstOrFail();
+        $catRetail = ClientCategory::where('slug', 'retail')->firstOrFail();
+
+        // Client 1: School + VIP (VIP primary)
+        $res1 = $this->postJson('/api/clients', [
+            'name' => 'St. Xavier Principal',
+            'company' => 'St. Xavier School',
+            'mobile' => '9811112222',
+            'category_ids' => [$catSchool->id, $catVip->id],
+            'primary_category_id' => $catVip->id,
+            'deal_value' => 75000,
+        ]);
+        $res1->assertCreated()->assertJsonCount(2, 'client.categories');
+
+        // Client 2: School only
+        $this->postJson('/api/clients', [
+            'name' => 'City High Admin',
+            'mobile' => '9811113333',
+            'category_ids' => [$catSchool->id],
+        ])->assertCreated();
+
+        // Filter Match ANY (School or VIP) -> 2 clients
+        $anyRes = $this->getJson('/api/clients?' . http_build_query([
+            'category_ids' => [$catSchool->id, $catVip->id],
+            'category_match' => 'any',
+        ]));
+        $anyRes->assertOk()->assertJsonPath('clients.total', 2);
+
+        // Filter Match ALL (School AND VIP) -> 1 client
+        $allRes = $this->getJson('/api/clients?' . http_build_query([
+            'category_ids' => [$catSchool->id, $catVip->id],
+            'category_match' => 'all',
+        ]));
+        $allRes->assertOk()->assertJsonPath('clients.total', 1);
+
+        // Duplicate check endpoint
+        $dupRes = $this->postJson('/api/clients/check-duplicate', ['mobile' => '+91 98111-12222']);
+        $dupRes->assertOk()->assertJsonPath('duplicate', true);
+
+        // Dedicated category sync endpoint
+        $client1Id = $res1->json('client.id');
+        $this->postJson("/api/clients/{$client1Id}/categories", [
+            'category_ids' => [$catRetail->id],
+        ])->assertOk()->assertJsonCount(1, 'categories');
+    }
+
+    public function test_communications_0_to_9_rating_conversion_scoring_and_auto_segmentation(): void
+    {
+        $admin = User::where('email', 'sandeep198558@gmail.com')->firstOrFail();
+        Sanctum::actingAs($admin);
+
+        $newStatus = ClientStatus::where('slug', 'new')->firstOrFail();
+        $client = Client::create([
+            'name' => 'Anand Joshi',
+            'mobile' => '9922334455',
+            'status_id' => $newStatus->id,
+            'assigned_to' => $admin->id,
+        ]);
+
+        // Log a high-interest call rated 8/9 and chain a follow-up
+        $commRes = $this->postJson("/api/clients/{$client->id}/communications", [
+            'channel' => 'call',
+            'direction' => 'outbound',
+            'summary' => 'Very interested in corporate annual package',
+            'outcome' => 'interested',
+            'response_rating' => 8,
+            'duration_seconds' => 185,
+            'next_follow_up_at' => now()->format('Y-m-d H:i:s'),
+            'follow_up_purpose' => 'Send final quotation',
+        ]);
+
+        $commRes->assertCreated()
+            ->assertJsonPath('client_scores.interest_rating', 8);
+
+        $client->refresh();
+        $this->assertEquals(8, $client->interest_rating);
+        $this->assertGreaterThanOrEqual(6, $client->conversion_score);
+        $this->assertNotNull($client->suggested_status_id); // Suggests 'Interested'
+        $this->assertNotNull($client->next_follow_up_at);
+
+        // Confirm auto-segmentation suggestion & verify status history trail
+        $this->postJson("/api/clients/{$client->id}/accept-suggestion")
+            ->assertOk();
+
+        $this->assertDatabaseHas('client_status_histories', [
+            'client_id' => $client->id,
+            'from_status_id' => $newStatus->id,
+        ]);
+
+        // Complete today's follow-up with rating 9/9
+        $followUp = FollowUp::where('client_id', $client->id)->firstOrFail();
+        $this->postJson("/api/follow-ups/{$followUp->id}/complete", [
+            'remarks' => 'Approved quotation, ready to proceed',
+            'outcome' => 'converted',
+            'response_rating' => 9,
+        ])->assertOk();
+
+        $client->refresh();
+        $this->assertEquals('Hot', $client->conversion_band);
+    }
+
+    public function test_periodic_campaigns_whatsapp_webhook_and_executive_isolation(): void
+    {
+        $admin = User::where('email', 'sandeep198558@gmail.com')->firstOrFail();
+        $exec = User::create([
+            'name' => 'Sales Exec One',
+            'email' => 'exec1@crm.local',
+            'mobile' => '9000011111',
+            'password' => 'password',
+            'role' => 'executive',
+            'is_active' => true,
+        ]);
+
+        $catCorp = ClientCategory::where('slug', 'corporate')->firstOrFail();
+        $statusInterested = ClientStatus::where('slug', 'interested')->firstOrFail();
+
+        $adminClient = Client::create([
+            'name' => 'Admin Owned Lead',
+            'mobile' => '9111122222',
+            'whatsapp_number' => '9111122222',
+            'status_id' => $statusInterested->id,
+            'assigned_to' => $admin->id,
+        ]);
+        $adminClient->syncCategoriesWithPrimary([$catCorp->id]);
+
+        $execClient = Client::create([
+            'name' => 'Exec Owned Lead',
+            'mobile' => '9333344444',
+            'whatsapp_number' => '9333344444',
+            'status_id' => $statusInterested->id,
+            'assigned_to' => $exec->id,
+        ]);
+        $execClient->syncCategoriesWithPrimary([$catCorp->id]);
+
+        // Executive can only see their own assigned client
+        Sanctum::actingAs($exec);
+        $this->getJson('/api/clients')
+            ->assertOk()
+            ->assertJsonPath('clients.total', 1)
+            ->assertJsonPath('clients.data.0.name', 'Exec Owned Lead');
+        $this->getJson("/api/clients/{$adminClient->id}")->assertForbidden();
+
+        // Admin sees all 2 clients and can run WhatsApp & Call campaigns
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/clients')->assertOk()->assertJsonPath('clients.total', 2);
+
+        $tpl = MessageTemplate::where('channel', 'whatsapp')->firstOrFail();
+        $waCampaign = Campaign::create([
+            'name' => 'Corporate Check-in',
+            'channel' => 'whatsapp',
+            'template_id' => $tpl->id,
+            'audience_filters' => ['category_ids' => [$catCorp->id]],
+            'frequency' => 'weekly',
+            'send_time' => '10:00',
+            'start_at' => today(),
+            'next_run_at' => now()->subMinute(),
+            'is_active' => true,
+            'created_by' => $admin->id,
+        ]);
+
+        $this->artisan('crm:process-campaigns')->assertSuccessful();
+        $this->assertEquals(2, $waCampaign->fresh()->messageLogs()->count());
+
+        // Call-task campaign creates pending follow-ups
+        $callCampaign = Campaign::create([
+            'name' => 'Weekly Corporate Calls',
+            'channel' => 'call',
+            'audience_filters' => ['category_ids' => [$catCorp->id]],
+            'frequency' => 'weekly',
+            'send_time' => '11:00',
+            'start_at' => today(),
+            'is_active' => true,
+            'created_by' => $admin->id,
+        ]);
+        $this->postJson("/api/campaigns/{$callCampaign->id}/run-now")->assertOk();
+        $this->assertEquals(2, FollowUp::where('campaign_id', $callCampaign->id)->count());
+
+        // Meta WhatsApp Webhook verification & inbound reply logging
+        $verifyToken = Setting::get('whatsapp_verify_token', 'crm_meta_verify_2026');
+        $this->get("/api/webhooks/whatsapp?hub_mode=subscribe&hub_verify_token={$verifyToken}&hub_challenge=12345")
+            ->assertOk()
+            ->assertSee('12345');
+
+        $this->postJson('/api/webhooks/whatsapp', [
+            'entry' => [[
+                'changes' => [[
+                    'value' => [
+                        'messages' => [[
+                            'from' => '919333344444',
+                            'text' => ['body' => 'Yes, please call me at 4 PM!'],
+                        ]],
+                    ],
+                ]],
+            ]],
+        ])->assertOk();
+
+        $this->assertDatabaseHas('communications', [
+            'client_id' => $execClient->id,
+            'channel' => 'whatsapp',
+            'direction' => 'inbound',
+            'summary' => 'Yes, please call me at 4 PM!',
+        ]);
+    }
+
+    public function test_all_crm_web_screens_render_cleanly(): void
+    {
+        $admin = User::where('email', 'sandeep198558@gmail.com')->firstOrFail();
+        $status = ClientStatus::where('slug', 'new')->firstOrFail();
+        $client = Client::create([
+            'name' => 'Web Render Check',
+            'mobile' => '9876500001',
+            'status_id' => $status->id,
+            'assigned_to' => $admin->id,
+        ]);
+
+        $this->actingAs($admin);
+
+        foreach ([
+            '/dashboard',
+            '/clients',
+            "/clients/{$client->id}",
+            '/clients/export',
+            '/clients/import-template',
+            '/follow-ups',
+            '/follow-ups?tab=calendar',
+            '/communications',
+            '/templates',
+            '/campaigns',
+            '/reports',
+            '/masters',
+            '/settings',
+        ] as $uri) {
+            $this->get($uri)->assertOk();
+        }
+    }
+}
