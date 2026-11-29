@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\CampaignController;
 use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\CommunicationController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\FacebookLeadWebhookController;
 use App\Http\Controllers\Api\FollowUpController;
 use App\Http\Controllers\Api\MasterController;
 use App\Http\Controllers\Api\MessagingController;
@@ -17,6 +18,11 @@ Route::post('/login', [AuthController::class, 'login']);
 // Public Meta WhatsApp Cloud API Webhook
 Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify']);
 Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'handle']);
+
+// Public Meta Facebook Lead Ads Webhook + External Website Lead Intake
+Route::get('/webhooks/facebook-leads', [FacebookLeadWebhookController::class, 'verify']);
+Route::post('/webhooks/facebook-leads', [FacebookLeadWebhookController::class, 'handle']);
+Route::post('/webhooks/lead-intake', [FacebookLeadWebhookController::class, 'handleExternalIntake']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', [AuthController::class, 'user']);

@@ -37,6 +37,12 @@ class Index extends Component
     public string $whatsappAccessToken = '';
     public string $whatsappVerifyToken = 'crm_meta_verify_2026';
 
+    // Facebook Lead Ads & External Lead Intake Settings
+    public string $facebookPageAccessToken = '';
+    public string $facebookLeadsVerifyToken = 'crm_meta_verify_2026';
+    public string $facebookLeadsDefaultCategory = 'Turf Booking';
+    public string $crmIntakeApiKey = 'lits_crm_intake_2026';
+
     public function mount(): void
     {
         if (! Auth::user()->canViewAllClients()) {
@@ -53,6 +59,11 @@ class Index extends Component
         $this->whatsappPhoneNumberId = (string) Setting::get('whatsapp_phone_number_id', '');
         $this->whatsappAccessToken = (string) Setting::get('whatsapp_access_token', '');
         $this->whatsappVerifyToken = (string) Setting::get('whatsapp_verify_token', 'crm_meta_verify_2026');
+
+        $this->facebookPageAccessToken = (string) Setting::get('facebook_page_access_token', '');
+        $this->facebookLeadsVerifyToken = (string) Setting::get('facebook_leads_verify_token', 'crm_meta_verify_2026');
+        $this->facebookLeadsDefaultCategory = (string) Setting::get('facebook_leads_default_category', 'Turf Booking');
+        $this->crmIntakeApiKey = (string) Setting::get('crm_intake_api_key', 'lits_crm_intake_2026');
     }
 
     public function setTab(string $tab): void
@@ -145,7 +156,12 @@ class Index extends Component
         Setting::set('whatsapp_access_token', trim($this->whatsappAccessToken), 'whatsapp');
         Setting::set('whatsapp_verify_token', trim($this->whatsappVerifyToken), 'whatsapp');
 
-        session()->flash('status_banner', 'SMS & WhatsApp provider settings saved successfully.');
+        Setting::set('facebook_page_access_token', trim($this->facebookPageAccessToken), 'facebook');
+        Setting::set('facebook_leads_verify_token', trim($this->facebookLeadsVerifyToken) ?: 'crm_meta_verify_2026', 'facebook');
+        Setting::set('facebook_leads_default_category', trim($this->facebookLeadsDefaultCategory) ?: 'Turf Booking', 'facebook');
+        Setting::set('crm_intake_api_key', trim($this->crmIntakeApiKey) ?: 'lits_crm_intake_2026', 'facebook');
+
+        session()->flash('status_banner', 'SMS, WhatsApp & Facebook Lead Ads settings saved successfully.');
     }
 
     public function render()

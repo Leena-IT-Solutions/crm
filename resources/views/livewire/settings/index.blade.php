@@ -163,6 +163,57 @@
                         </button>
                     </div>
                 </div>
+
+                <!-- Meta Facebook Lead Ads & External Website Lead Intake Card -->
+                <div class="lg:col-span-2 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-gray-200 dark:border-gray-800 pb-3">
+                        <div>
+                            <h3 class="text-base font-bold text-gray-900 dark:text-white">
+                                Meta Facebook Lead Ads &amp; Website Lead Intake (TurfBooking)
+                            </h3>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">
+                                Automatically capture leads from Facebook Instant Lead Forms and turf.infoleena.com into CRM Clients &amp; Today's Follow-Ups.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <x-input-label for="facebookPageAccessToken" value="Facebook Page Access Token (For Graph API Lead Fetch)" />
+                            <x-text-input wire:model="facebookPageAccessToken" id="facebookPageAccessToken" name="facebook_page_access_token" type="password" autocomplete="off" class="mt-1 block w-full font-mono text-sm" placeholder="EAAG..." />
+                            <p class="mt-1 text-[11px] text-gray-400">
+                                Facebook Webhook URL: <code class="text-indigo-400">{{ url('/api/webhooks/facebook-leads') }}</code>
+                            </p>
+                        </div>
+
+                        <div>
+                            <x-input-label for="facebookLeadsVerifyToken" value="Facebook Leads Webhook Verify Token" />
+                            <x-text-input wire:model="facebookLeadsVerifyToken" id="facebookLeadsVerifyToken" name="facebook_leads_verify_token" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" class="mt-1 block w-full font-mono text-sm" />
+                            <p class="mt-1 text-[11px] text-gray-400">
+                                Subscribe to the <code class="text-emerald-400">leadgen</code> webhook field on your Meta App / Page.
+                            </p>
+                        </div>
+
+                        <div>
+                            <x-input-label for="facebookLeadsDefaultCategory" value="Default Category Tag for Incoming Facebook Leads" />
+                            <x-text-input wire:model="facebookLeadsDefaultCategory" id="facebookLeadsDefaultCategory" name="facebook_leads_default_category" type="text" class="mt-1 block w-full text-sm" placeholder="Turf Booking" />
+                        </div>
+
+                        <div>
+                            <x-input-label for="crmIntakeApiKey" value="Website Lead Intake API Key (X-CRM-Webhook-Key)" />
+                            <x-text-input wire:model="crmIntakeApiKey" id="crmIntakeApiKey" name="crm_intake_api_key" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" class="mt-1 block w-full font-mono text-sm" />
+                            <p class="mt-1 text-[11px] text-gray-400">
+                                Website Intake Endpoint: <code class="text-indigo-400">{{ url('/api/webhooks/lead-intake') }}</code>
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 text-end">
+                        <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-6 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-600/25">
+                            Save Facebook &amp; Intake Settings
+                        </button>
+                    </div>
+                </div>
             </form>
         @endif
     </div>
