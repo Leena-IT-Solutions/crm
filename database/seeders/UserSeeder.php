@@ -19,6 +19,8 @@ class UserSeeder extends Seeder
                 'name' => 'Sandeep Rathod',
                 'mobile' => '9664588677',
                 'password' => Hash::make('password'),
+                'role' => 'admin',
+                'is_active' => true,
                 'email_verified_at' => now(),
             ]
         );
@@ -29,6 +31,8 @@ class UserSeeder extends Seeder
                 'name' => 'Leena Adam',
                 'mobile' => '9769409405',
                 'password' => Hash::make('password'),
+                'role' => 'manager',
+                'is_active' => true,
                 'email_verified_at' => now(),
             ]
         );

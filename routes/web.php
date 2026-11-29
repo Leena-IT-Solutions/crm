@@ -1,10 +1,17 @@
 <?php
 
+use App\Http\Controllers\ClientCsvController;
+use App\Livewire\Clients\Index as ClientsIndex;
+use App\Livewire\Masters\Index as MastersIndex;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'welcome');
+Route::get('/', function () {
+    return auth()->check()
+        ? redirect()->route('dashboard')
+        : redirect()->route('login');
+});
 
 Route::view('dashboard', 'dashboard')
     ->middleware(['auth', 'verified'])
@@ -15,6 +22,11 @@ Route::view('profile', 'profile')
     ->name('profile');
 
 Route::middleware(['auth'])->group(function () {
+    Route::get('/clients', ClientsIndex::class)->name('clients.index');
+    Route::get('/clients/export', [ClientCsvController::class, 'export'])->name('clients.export');
+    Route::get('/clients/import-template', [ClientCsvController::class, 'template'])->name('clients.template');
+    Route::get('/masters', MastersIndex::class)->name('masters.index');
+
     Route::get('/git-info', function () {
         $basePath = base_path();
 
