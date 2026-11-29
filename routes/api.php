@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\CommunicationController;
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FollowUpController;
 use App\Http\Controllers\Api\MasterController;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +13,7 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', [AuthController::class, 'user']);
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::get('/dashboard', [DashboardController::class, 'summary']);
 
     // Masters (Categories, Pipeline Statuses, Lead Sources, Staff)
     Route::get('/categories', [MasterController::class, 'categories']);
@@ -37,6 +39,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/clients/{client}', [ClientController::class, 'update']);
     Route::delete('/clients/{client}', [ClientController::class, 'destroy']);
     Route::post('/clients/{client}/categories', [ClientController::class, 'syncCategories']);
+    Route::post('/clients/{client}/accept-suggestion', [DashboardController::class, 'acceptSuggestion']);
 
     // Communications & 0-9 Ratings
     Route::get('/communications', [CommunicationController::class, 'index']);

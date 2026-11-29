@@ -1,36 +1,234 @@
+@php
+    $user = auth()->user();
+    $baseClients = fn () => \App\Models\Client::query()->visibleTo($user);
+
+    $totalClients = $baseClients()->count();
+    $convertedCount = $baseClients()->whereHas('status', fn ($q) => $q->where('segment_type', 'converted'))->count();
+    $interestedCount = $baseClients()->whereHas('status', fn ($q) => $q->where('segment_type', 'interested'))->count();
+    $conversionRate = $totalClients > 0 ? round(($convertedCount / $totalClients) * 100, 1) : 0;
+
+    $hotLeads = $baseClients()->where('conversion_score', '>=', 7)->count();
+    $warmLeads = $baseClients()->whereBetween('conversion_score', [4, 6])->count();
+    $coldLeads = $baseClients()->where('conversion_score', '<=', 3)->count();
+    $pipelineValue = (float) $baseClients()->sum('deal_value');
+
+    $todayFollowUps = \App\Models\FollowUp::visibleTo($user)
+        ->with(['client:id,name,company,mobile', 'assignee:id,name'])
+        ->where('status', 'pending')
+        ->whereDate('due_at', today())
+        ->orderBy('due_at')
+        ->limit(6)
+        ->get();
+
+    $overdueFollowUps = \App\Models\FollowUp::visibleTo($user)
+        ->with(['client:id,name,company,mobile', 'assignee:id,name'])
+        ->where('status', 'pending')
+        ->where('due_at', '<', now())
+        ->orderBy('due_at')
+        ->limit(6)
+        ->get();
+
+    $overdueTotal = \App\Models\FollowUp::visibleTo($user)->where('status', 'pending')->where('due_at', '<', now())->count();
+    $todayTotal = \App\Models\FollowUp::visibleTo($user)->where('status', 'pending')->whereDate('due_at', today())->count();
+
+    $funnelStages = \App\Models\ClientStatus::where('is_active', true)->orderBy('sort_order')->get()->map(function ($st) use ($user, $totalClients) {
+        $c = \App\Models\Client::visibleTo($user)->where('status_id', $st->id)->count();
+        return [
+            'name' => $st->name,
+            'color' => $st->color,
+            'count' => $c,
+            'pct' => $totalClients > 0 ? round(($c / $totalClients) * 100, 1) : 0,
+        ];
+    });
+
+    $categoryStats = \App\Models\ClientCategory::where('is_active', true)->orderBy('name')->get()->map(function ($cat) use ($user) {
+        $c = \App\Models\Client::visibleTo($user)->whereHas('categories', fn ($q) => $q->where('client_categories.id', $cat->id))->count();
+        return ['name' => $cat->name, 'color' => $cat->color, 'count' => $c];
+    });
+
+    $recentCommunications = \App\Models\Communication::visibleTo($user)
+        ->with(['client:id,name,mobile', 'user:id,name'])
+        ->orderByDesc('communicated_at')
+        ->limit(6)
+        ->get();
+@endphp
+
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-                <h2 class="font-bold text-xl text-gray-900 dark:text-white leading-tight">
-                    {{ __('Dashboard') }}
+                <h2 class="font-bold text-xl text-gray-900 dark:text-white leading-tight flex items-center gap-2.5">
+                    <span>CRM Command Center</span>
+                    <span class="rounded-lg bg-indigo-500/15 border border-indigo-500/30 px-2.5 py-0.5 text-xs font-bold uppercase text-indigo-400">
+                        {{ $user->role }}
+                    </span>
                 </h2>
                 <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                    Welcome back, {{ auth()->user()->name }} ({{ auth()->user()->email }} • {{ auth()->user()->mobile }})
+                    Welcome back, {{ $user->name }} • {{ now()->format('d M Y, h:i A') }} ({{ config('app.timezone') }})
                 </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('clients.index') }}" wire:navigate
+                   class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-indigo-600/25">
+                    <span>+ Manage Clients</span>
+                </a>
+                <a href="{{ route('follow-ups.index') }}" wire:navigate
+                   class="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3.5 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                    <span>⏰ Follow-ups ({{ $todayTotal + $overdueTotal }})</span>
+                </a>
             </div>
         </div>
     </x-slot>
 
-    <div class="py-8 px-4 sm:px-6 lg:px-8 space-y-6">
-        <!-- Overview Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div class="rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm">
-                <div class="text-xs font-semibold uppercase tracking-wider text-gray-400">Total Users</div>
-                <div class="mt-2 text-2xl font-bold text-gray-900 dark:text-white">{{ \App\Models\User::count() }}</div>
-                <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">Active CRM accounts</div>
+    <div class="py-6 px-4 sm:px-6 lg:px-8 space-y-6">
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+            <div class="rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-5 shadow-sm">
+                <div class="text-xs font-semibold uppercase tracking-wider text-gray-400">Total Clients</div>
+                <div class="mt-2 text-2xl font-extrabold text-gray-900 dark:text-white">{{ $totalClients }}</div>
+                <div class="mt-1 text-xs text-gray-500">{{ $interestedCount }} active in pipeline</div>
             </div>
 
-            <div class="rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm">
-                <div class="text-xs font-semibold uppercase tracking-wider text-gray-400">Timezone</div>
-                <div class="mt-2 text-2xl font-bold text-indigo-600 dark:text-indigo-400">{{ config('app.timezone') }}</div>
-                <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ now()->format('d M Y, h:i A') }}</div>
+            <div class="rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-5 shadow-sm">
+                <div class="text-xs font-semibold uppercase tracking-wider text-gray-400">Converted &amp; Rate</div>
+                <div class="mt-2 text-2xl font-extrabold text-emerald-500">{{ $convertedCount }} <span class="text-sm font-bold text-gray-400">({{ $conversionRate }}%)</span></div>
+                <div class="mt-1 text-xs text-gray-500">Won accounts</div>
             </div>
 
-            <div class="rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm">
-                <div class="text-xs font-semibold uppercase tracking-wider text-gray-400">Sanctum API</div>
-                <div class="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">Ready</div>
-                <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">Email & Mobile dual authentication</div>
+            <div class="rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-5 shadow-sm">
+                <div class="text-xs font-semibold uppercase tracking-wider text-gray-400">Hot Leads (7–9)</div>
+                <div class="mt-2 text-2xl font-extrabold text-rose-500">{{ $hotLeads }}</div>
+                <div class="mt-1 text-xs text-gray-500">Warm: {{ $warmLeads }} • Cold: {{ $coldLeads }}</div>
+            </div>
+
+            <div class="rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-5 shadow-sm">
+                <div class="text-xs font-semibold uppercase tracking-wider text-gray-400">Follow-ups Due</div>
+                <div class="mt-2 text-2xl font-extrabold {{ $overdueTotal > 0 ? 'text-amber-500' : 'text-indigo-500' }}">
+                    {{ $todayTotal }} <span class="text-xs font-bold text-rose-500">({{ $overdueTotal }} overdue)</span>
+                </div>
+                <div class="mt-1 text-xs text-gray-500">Scheduled today &amp; past due</div>
+            </div>
+
+            <div class="rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-5 shadow-sm">
+                <div class="text-xs font-semibold uppercase tracking-wider text-gray-400">Pipeline Deal Value</div>
+                <div class="mt-2 text-2xl font-extrabold text-indigo-500">₹{{ number_format($pipelineValue, 0) }}</div>
+                <div class="mt-1 text-xs text-gray-500">Cumulative value</div>
+            </div>
+        </div>
+
+        <!-- Pipeline Funnel & Category Breakdown -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-4">
+                <div class="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-gray-900 dark:text-white">Pipeline Stage Segregation Funnel</h3>
+                        <p class="text-xs text-gray-500">Distribution of leads from New → Interested → Converted / Non-Converted</p>
+                    </div>
+                    <a href="{{ route('clients.index') }}" wire:navigate class="text-xs font-semibold text-indigo-500 hover:underline">Filter Leads →</a>
+                </div>
+
+                <div class="space-y-3 pt-1">
+                    @foreach($funnelStages as $stage)
+                        <div>
+                            <div class="flex items-center justify-between text-xs mb-1">
+                                <span class="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
+                                    <span class="h-2.5 w-2.5 rounded-full" style="background-color: {{ $stage['color'] }};"></span>
+                                    {{ $stage['name'] }}
+                                </span>
+                                <span class="font-mono text-gray-500">{{ $stage['count'] }} ({{ $stage['pct'] }}%)</span>
+                            </div>
+                            <div class="h-2.5 w-full rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-300"
+                                     style="width: {{ max($stage['count'] > 0 ? 4 : 0, $stage['pct']) }}%; background-color: {{ $stage['color'] }};"></div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-4">
+                <div class="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-gray-900 dark:text-white">Category-wise Counts</h3>
+                        <p class="text-xs text-gray-500">Multi-category client membership</p>
+                    </div>
+                    <a href="{{ route('masters.index') }}" wire:navigate class="text-xs font-semibold text-indigo-500 hover:underline">Manage</a>
+                </div>
+
+                <div class="space-y-2.5">
+                    @foreach($categoryStats as $cat)
+                        <div class="flex items-center justify-between rounded-2xl bg-gray-50 dark:bg-gray-800/60 px-3.5 py-2.5 border border-gray-200/60 dark:border-gray-700/60">
+                            <span class="inline-flex items-center gap-2 text-xs font-semibold text-gray-800 dark:text-gray-200">
+                                <span class="h-2.5 w-2.5 rounded-full" style="background-color: {{ $cat['color'] }};"></span>
+                                {{ $cat['name'] }}
+                            </span>
+                            <span class="rounded-lg bg-white dark:bg-gray-900 px-2.5 py-0.5 font-mono text-xs font-bold text-indigo-500">
+                                {{ $cat['count'] }}
+                            </span>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+
+        <!-- Due/Overdue Follow-ups & Recent Communications -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-4">
+                <div class="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
+                    <h3 class="text-base font-bold text-gray-900 dark:text-white">Priority Follow-ups (Overdue &amp; Today)</h3>
+                    <a href="{{ route('follow-ups.index') }}" wire:navigate class="text-xs font-semibold text-indigo-500 hover:underline">Open All →</a>
+                </div>
+
+                <div class="space-y-2.5">
+                    @forelse($overdueFollowUps->concat($todayFollowUps)->unique('id')->take(6) as $fu)
+                        <div class="flex items-center justify-between rounded-2xl border border-gray-200 dark:border-gray-800 p-3.5 text-xs">
+                            <div>
+                                @if($fu->client)
+                                    <a href="{{ route('clients.show', $fu->client_id) }}" wire:navigate class="font-bold text-sm text-gray-900 dark:text-white hover:text-indigo-500">
+                                        {{ $fu->client->name }}
+                                    </a>
+                                @endif
+                                <p class="text-gray-500 mt-0.5">{{ strtoupper($fu->channel) }} • {{ $fu->purpose }}</p>
+                            </div>
+                            <span class="rounded-xl px-2.5 py-1 font-semibold {{ $fu->due_at->isPast() ? 'bg-rose-500/15 text-rose-500' : 'bg-amber-500/15 text-amber-500' }}">
+                                {{ $fu->due_at->format('d M, h:i A') }}
+                            </span>
+                        </div>
+                    @empty
+                        <p class="py-6 text-center text-xs text-gray-500">All caught up! No pending follow-ups due today.</p>
+                    @endforelse
+                </div>
+            </div>
+
+            <div class="rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-4">
+                <div class="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
+                    <h3 class="text-base font-bold text-gray-900 dark:text-white">Recent Client Communications</h3>
+                    <a href="{{ route('communications.index') }}" wire:navigate class="text-xs font-semibold text-indigo-500 hover:underline">View Log →</a>
+                </div>
+
+                <div class="space-y-2.5">
+                    @forelse($recentCommunications as $comm)
+                        <div class="flex items-start justify-between gap-3 rounded-2xl border border-gray-200 dark:border-gray-800 p-3.5 text-xs">
+                            <div class="min-w-0">
+                                @if($comm->client)
+                                    <a href="{{ route('clients.show', $comm->client_id) }}" wire:navigate class="font-bold text-sm text-gray-900 dark:text-white hover:text-indigo-500">
+                                        {{ $comm->client->name }}
+                                    </a>
+                                @endif
+                                <p class="text-gray-600 dark:text-gray-300 truncate mt-0.5">{{ strtoupper($comm->channel) }}: {{ $comm->summary }}</p>
+                                <span class="text-[11px] text-gray-400">{{ $comm->communicated_at->diffForHumans() }} by {{ $comm->user?->name ?? 'System' }}</span>
+                            </div>
+                            @if($comm->response_rating !== null)
+                                <span class="shrink-0 rounded-lg px-2 py-1 font-mono font-bold {{ $comm->response_rating >= 7 ? 'bg-emerald-500/15 text-emerald-500' : ($comm->response_rating >= 4 ? 'bg-amber-500/15 text-amber-500' : 'bg-rose-500/15 text-rose-500') }}">
+                                    {{ $comm->response_rating }}/9
+                                </span>
+                            @endif
+                        </div>
+                    @empty
+                        <p class="py-6 text-center text-xs text-gray-500">No communications logged yet.</p>
+                    @endforelse
+                </div>
             </div>
         </div>
 
@@ -92,7 +290,7 @@
                         <svg class="h-5 w-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
                         </svg>
-                        <span>Git Self-Updater & Deployment Console</span>
+                        <span>Git Self-Updater &amp; Deployment Console</span>
                     </h3>
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         Inspect repository diagnostics, pull latest commits from origin, run database migrations, and flush caches.
@@ -107,7 +305,7 @@
 
                     <button @click="runGitUpdate()" :disabled="updating" type="button"
                             class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-600/25 transition disabled:opacity-50">
-                        <span x-text="updating ? 'Updating...' : 'Pull & Update'">Pull & Update</span>
+                        <span x-text="updating ? 'Updating...' : 'Pull & Update'">Pull &amp; Update</span>
                     </button>
                 </div>
             </div>
