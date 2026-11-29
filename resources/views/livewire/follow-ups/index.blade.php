@@ -1,16 +1,18 @@
 <div>
-    <x-slot name="header">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-                <h2 class="font-bold text-xl text-gray-900 dark:text-white leading-tight">
-                    Follow-ups &amp; Scheduled Call Tasks
-                </h2>
-                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                    Track due actions, overdue callbacks, upcoming visits, and monthly calendar schedule.
-                </p>
+    <header class="bg-white/80 dark:bg-gray-900/80 backdrop-blur border-b border-gray-200 dark:border-gray-800 sticky top-0 z-20">
+        <div class="w-full py-5 px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="font-bold text-xl text-gray-900 dark:text-white leading-tight">
+                        Follow-ups &amp; Scheduled Call Tasks
+                    </h2>
+                    <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                        Track due actions, overdue callbacks, upcoming visits, and monthly calendar schedule.
+                    </p>
+                </div>
             </div>
         </div>
-    </x-slot>
+    </header>
 
     <div class="py-6 px-4 sm:px-6 lg:px-8 space-y-5">
         @if (session('status_banner'))

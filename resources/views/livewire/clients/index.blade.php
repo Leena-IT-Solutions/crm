@@ -1,31 +1,33 @@
 <div>
-    <x-slot name="header">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-                <h2 class="font-bold text-xl text-gray-900 dark:text-white leading-tight">
-                    Clients &amp; Lead Segregation
-                </h2>
-                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                    Multi-category segmentation, 0–9 interest &amp; conversion ratings, bulk operations, and CSV import/export.
-                </p>
-            </div>
+    <header class="bg-white/80 dark:bg-gray-900/80 backdrop-blur border-b border-gray-200 dark:border-gray-800 sticky top-0 z-20">
+        <div class="w-full py-5 px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="font-bold text-xl text-gray-900 dark:text-white leading-tight">
+                        Clients &amp; Lead Segregation
+                    </h2>
+                    <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                        Multi-category segmentation, 0–9 interest &amp; conversion ratings, bulk operations, and CSV import/export.
+                    </p>
+                </div>
 
-            <div class="flex flex-wrap items-center gap-2.5">
-                <a href="{{ $exportUrl }}"
-                   class="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3.5 py-2.5 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/80 transition">
-                    <span>↓ Export CSV</span>
-                </a>
-                <button wire:click="openImportModal" type="button"
-                        class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2.5 text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20 transition">
-                    <span>↑ Import CSV</span>
-                </button>
-                <button wire:click="openCreateModal" type="button"
-                        class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-600/25 transition">
-                    <span>+ Add Client</span>
-                </button>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <a href="{{ $exportUrl }}"
+                       class="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3.5 py-2.5 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/80 transition">
+                        <span>↓ Export CSV</span>
+                    </a>
+                    <button wire:click="openImportModal" type="button"
+                            class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2.5 text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20 transition">
+                        <span>↑ Import CSV</span>
+                    </button>
+                    <button wire:click="openCreateModal" type="button"
+                            class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-600/25 transition">
+                        <span>+ Add Client</span>
+                    </button>
+                </div>
             </div>
         </div>
-    </x-slot>
+    </header>
 
     <div class="py-6 px-4 sm:px-6 lg:px-8 space-y-5">
         @if (session('status_banner'))

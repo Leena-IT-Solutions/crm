@@ -14,6 +14,7 @@ use Database\Seeders\CrmMasterSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class CrmWorkflowTest extends TestCase
@@ -284,5 +285,23 @@ class CrmWorkflowTest extends TestCase
         ] as $uri) {
             $this->get($uri)->assertOk();
         }
+
+        // Verify Add Client modal Livewire flow end-to-end
+        $cat = ClientCategory::firstOrFail();
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Clients\Index::class)
+            ->call('openCreateModal')
+            ->assertSet('showClientModal', true)
+            ->set('formName', 'Livewire Modal Client')
+            ->set('formMobile', '9844556677')
+            ->call('toggleFormCategory', $cat->id)
+            ->call('saveClient')
+            ->assertHasNoErrors()
+            ->assertSet('showClientModal', false);
+
+        $this->assertDatabaseHas('clients', [
+            'name' => 'Livewire Modal Client',
+            'mobile' => '9844556677',
+        ]);
     }
 }

@@ -1,57 +1,59 @@
 <div>
-    <x-slot name="header">
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-            <div class="flex items-center gap-3">
-                <a href="{{ route('clients.index') }}" wire:navigate
-                   class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-500 hover:text-indigo-500">
-                    ←
-                </a>
-                <div>
-                    <div class="flex flex-wrap items-center gap-2.5">
-                        <h2 class="font-bold text-xl text-gray-900 dark:text-white leading-tight">
-                            {{ $client->name }}
-                        </h2>
-                        @if($client->status)
-                            <button type="button" wire:click="openStatusModal"
-                                    class="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold border hover:opacity-90"
-                                    style="background-color: {{ $client->status->color }}1A; color: {{ $client->status->color }}; border-color: {{ $client->status->color }}45;">
-                                <span class="h-2 w-2 rounded-full" style="background-color: {{ $client->status->color }};"></span>
-                                {{ $client->status->name }} ▾
-                            </button>
-                        @endif
+    <header class="bg-white/80 dark:bg-gray-900/80 backdrop-blur border-b border-gray-200 dark:border-gray-800 sticky top-0 z-20">
+        <div class="w-full py-5 px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <a href="{{ route('clients.index') }}" wire:navigate
+                       class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-500 hover:text-indigo-500">
+                        ←
+                    </a>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <h2 class="font-bold text-xl text-gray-900 dark:text-white leading-tight">
+                                {{ $client->name }}
+                            </h2>
+                            @if($client->status)
+                                <button type="button" wire:click="openStatusModal"
+                                        class="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold border hover:opacity-90"
+                                        style="background-color: {{ $client->status->color }}1A; color: {{ $client->status->color }}; border-color: {{ $client->status->color }}45;">
+                                    <span class="h-2 w-2 rounded-full" style="background-color: {{ $client->status->color }};"></span>
+                                    {{ $client->status->name }} ▾
+                                </button>
+                            @endif
+                        </div>
+                        <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                            {{ $client->company ? $client->company . ' • ' : '' }}Mobile: {{ $client->mobile }}{{ $client->city ? ' • ' . $client->city : '' }}
+                        </p>
                     </div>
-                    <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                        {{ $client->company ? $client->company . ' • ' : '' }}Mobile: {{ $client->mobile }}{{ $client->city ? ' • ' . $client->city : '' }}
-                    </p>
+                </div>
+
+                <!-- Quick Action Buttons -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="tel:{{ $client->mobile }}"
+                       @click="$wire.openCommModal('call')"
+                       class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm">
+                        <span>📞 Call &amp; Rate</span>
+                    </a>
+                    <a href="https://wa.me/{{ $client->whatsapp_phone }}" target="_blank" rel="noopener"
+                       class="inline-flex items-center gap-1.5 rounded-xl bg-green-600/15 border border-green-500/30 px-3.5 py-2 text-xs font-semibold text-green-600 dark:text-green-400 hover:bg-green-600/25">
+                        <span>💬 Open WhatsApp</span>
+                    </a>
+                    <button type="button" wire:click="openMessageModal('whatsapp')"
+                            class="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3.5 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
+                        <span>✉ Send SMS / WA</span>
+                    </button>
+                    <button type="button" wire:click="openCommModal('call')"
+                            class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm">
+                        <span>+ Log Interaction</span>
+                    </button>
+                    <button type="button" wire:click="openFollowUpModal"
+                            class="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/20">
+                        <span>⏰ Schedule Follow-up</span>
+                    </button>
                 </div>
             </div>
-
-            <!-- Quick Action Buttons -->
-            <div class="flex flex-wrap items-center gap-2">
-                <a href="tel:{{ $client->mobile }}"
-                   @click="$wire.openCommModal('call')"
-                   class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm">
-                    <span>📞 Call &amp; Rate</span>
-                </a>
-                <a href="https://wa.me/{{ $client->whatsapp_phone }}" target="_blank" rel="noopener"
-                   class="inline-flex items-center gap-1.5 rounded-xl bg-green-600/15 border border-green-500/30 px-3.5 py-2 text-xs font-semibold text-green-600 dark:text-green-400 hover:bg-green-600/25">
-                    <span>💬 Open WhatsApp</span>
-                </a>
-                <button type="button" wire:click="openMessageModal('whatsapp')"
-                        class="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3.5 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
-                    <span>✉ Send SMS / WA</span>
-                </button>
-                <button type="button" wire:click="openCommModal('call')"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm">
-                    <span>+ Log Interaction</span>
-                </button>
-                <button type="button" wire:click="openFollowUpModal"
-                        class="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/20">
-                    <span>⏰ Schedule Follow-up</span>
-                </button>
-            </div>
         </div>
-    </x-slot>
+    </header>
 
     <div class="py-6 px-4 sm:px-6 lg:px-8 space-y-6">
         @if (session('status_banner'))

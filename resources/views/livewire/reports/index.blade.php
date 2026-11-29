@@ -1,26 +1,28 @@
 <div>
-    <x-slot name="header">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-                <h2 class="font-bold text-xl text-gray-900 dark:text-white leading-tight">
-                    Conversion, Rating &amp; Messaging Reports
-                </h2>
-                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                    Multi-category conversion breakdown, lead source ROI, 0–9 response distribution, staff output, and delivery stats.
-                </p>
-            </div>
+    <header class="bg-white/80 dark:bg-gray-900/80 backdrop-blur border-b border-gray-200 dark:border-gray-800 sticky top-0 z-20">
+        <div class="w-full py-5 px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="font-bold text-xl text-gray-900 dark:text-white leading-tight">
+                        Conversion, Rating &amp; Messaging Reports
+                    </h2>
+                    <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                        Multi-category conversion breakdown, lead source ROI, 0–9 response distribution, staff output, and delivery stats.
+                    </p>
+                </div>
 
-            <search>
-                <select wire:model.live="period" aria-label="Report time period"
-                        class="rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-xs font-semibold py-2.5 px-4">
-                    <option value="all">All Time</option>
-                    <option value="month">This Month</option>
-                    <option value="30d">Last 30 Days</option>
-                    <option value="90d">Last 90 Days</option>
-                </select>
-            </search>
+                <search>
+                    <select wire:model.live="period" aria-label="Report time period"
+                            class="rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-xs font-semibold py-2.5 px-4">
+                        <option value="all">All Time</option>
+                        <option value="month">This Month</option>
+                        <option value="30d">Last 30 Days</option>
+                        <option value="90d">Last 90 Days</option>
+                    </select>
+                </search>
+            </div>
         </div>
-    </x-slot>
+    </header>
 
     <div class="py-6 px-4 sm:px-6 lg:px-8 space-y-6">
         <!-- Category Conversion Report -->

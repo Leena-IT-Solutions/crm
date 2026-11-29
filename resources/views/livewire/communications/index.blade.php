@@ -1,14 +1,16 @@
 <div>
-    <x-slot name="header">
-        <div>
-            <h2 class="font-bold text-xl text-gray-900 dark:text-white leading-tight">
-                Global Communication Log
-            </h2>
-            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                Complete audit log of calls, WhatsApp messages, SMS, meetings, and client 0–9 response ratings.
-            </p>
+    <header class="bg-white/80 dark:bg-gray-900/80 backdrop-blur border-b border-gray-200 dark:border-gray-800 sticky top-0 z-20">
+        <div class="w-full py-5 px-4 sm:px-6 lg:px-8">
+            <div>
+                <h2 class="font-bold text-xl text-gray-900 dark:text-white leading-tight">
+                    Global Communication Log
+                </h2>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                    Complete audit log of calls, WhatsApp messages, SMS, meetings, and client 0–9 response ratings.
+                </p>
+            </div>
         </div>
-    </x-slot>
+    </header>
 
     <div class="py-6 px-4 sm:px-6 lg:px-8 space-y-5">
         <search class="block rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-5 shadow-sm">

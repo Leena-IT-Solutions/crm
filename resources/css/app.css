@@ -8,6 +8,7 @@
 
 /* Native <dialog> modal scroll-chaining containment (modern-web-guidance: dialog) */
 dialog:modal {
+    margin: auto;
     overscroll-behavior: contain;
 }
 
