@@ -6,9 +6,15 @@ use App\Http\Controllers\Api\CommunicationController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FollowUpController;
 use App\Http\Controllers\Api\MasterController;
+use App\Http\Controllers\Api\MessagingController;
+use App\Http\Controllers\Api\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login']);
+
+// Public Meta WhatsApp Cloud API Webhook
+Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify']);
+Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'handle']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', [AuthController::class, 'user']);
@@ -53,4 +59,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/clients/{client}/follow-ups', [FollowUpController::class, 'store']);
     Route::post('/follow-ups/{followUp}/complete', [FollowUpController::class, 'complete']);
     Route::post('/follow-ups/{followUp}/reschedule', [FollowUpController::class, 'reschedule']);
+
+    // Messaging Templates & Dispatch
+    Route::get('/templates', [MessagingController::class, 'templates']);
+    Route::post('/templates', [MessagingController::class, 'storeTemplate']);
+    Route::put('/templates/{template}', [MessagingController::class, 'updateTemplate']);
+    Route::delete('/templates/{template}', [MessagingController::class, 'destroyTemplate']);
+    Route::post('/clients/{client}/send-message', [MessagingController::class, 'sendToClient']);
+    Route::get('/message-logs', [MessagingController::class, 'logs']);
 });

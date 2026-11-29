@@ -5,7 +5,10 @@ namespace Database\Seeders;
 use App\Models\ClientCategory;
 use App\Models\ClientSource;
 use App\Models\ClientStatus;
+use App\Models\MessageTemplate;
+use App\Models\Setting;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Schema;
 
 class CrmMasterSeeder extends Seeder
 {
@@ -51,6 +54,53 @@ class CrmMasterSeeder extends Seeder
 
         foreach ($sources as $src) {
             ClientSource::updateOrCreate(['slug' => $src['slug']], $src + ['is_active' => true]);
+        }
+
+        if (Schema::hasTable('message_templates')) {
+            $templates = [
+                [
+                    'name' => 'Welcome Introduction (WhatsApp)',
+                    'channel' => 'whatsapp',
+                    'body' => 'Hello {name}, thank you for connecting with us! This is {executive}. Let us know a convenient time to discuss requirements for {company}.',
+                ],
+                [
+                    'name' => 'Periodic Follow-up Check-in (WhatsApp)',
+                    'channel' => 'whatsapp',
+                    'body' => 'Hi {name}, hope everything is going great at {company}. Just checking in regarding our proposal—reply YES if you would like a quick callback today.',
+                ],
+                [
+                    'name' => 'Follow-up Reminder (SMS)',
+                    'channel' => 'sms',
+                    'body' => 'Dear {name}, gentle follow-up from {executive} regarding your inquiry for {company}. Call or reply anytime for assistance.',
+                ],
+                [
+                    'name' => 'Missed Call Follow-up (SMS)',
+                    'channel' => 'sms',
+                    'body' => 'Dear {name}, we tried reaching you on {mobile}. Please let us know a suitable time for a quick call. - {executive}',
+                ],
+            ];
+
+            foreach ($templates as $tpl) {
+                MessageTemplate::updateOrCreate(
+                    ['name' => $tpl['name'], 'channel' => $tpl['channel']],
+                    $tpl + ['is_active' => true]
+                );
+            }
+        }
+
+        if (Schema::hasTable('settings')) {
+            $defaults = [
+                'sms_provider' => ['log', 'sms'],
+                'sms_sender_id' => ['CRMSMS', 'sms'],
+                'whatsapp_provider' => ['log', 'whatsapp'],
+                'whatsapp_verify_token' => ['crm_meta_verify_2026', 'whatsapp'],
+                'default_followup_gap_days' => ['3', 'general'],
+            ];
+            foreach ($defaults as $key => [$val, $group]) {
+                if (Setting::where('key', $key)->doesntExist()) {
+                    Setting::set($key, $val, $group);
+                }
+            }
         }
     }
 }
