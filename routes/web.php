@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ClientCsvController;
+use App\Livewire\Campaigns\Index as CampaignsIndex;
 use App\Livewire\Clients\Index as ClientsIndex;
 use App\Livewire\Clients\Show as ClientsShow;
 use App\Livewire\Communications\Index as CommunicationsIndex;
@@ -33,6 +34,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/follow-ups', FollowUpsIndex::class)->name('follow-ups.index');
     Route::get('/communications', CommunicationsIndex::class)->name('communications.index');
     Route::get('/templates', TemplatesIndex::class)->name('templates.index');
+    Route::get('/campaigns', CampaignsIndex::class)->name('campaigns.index');
     Route::get('/masters', MastersIndex::class)->name('masters.index');
 
     Route::get('/git-info', function () {

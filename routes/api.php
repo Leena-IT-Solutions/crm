@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CampaignController;
 use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\CommunicationController;
 use App\Http\Controllers\Api\DashboardController;
@@ -67,4 +68,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/templates/{template}', [MessagingController::class, 'destroyTemplate']);
     Route::post('/clients/{client}/send-message', [MessagingController::class, 'sendToClient']);
     Route::get('/message-logs', [MessagingController::class, 'logs']);
+
+    // Automated Campaigns
+    Route::get('/campaigns', [CampaignController::class, 'index']);
+    Route::post('/campaigns', [CampaignController::class, 'store']);
+    Route::post('/campaigns/{campaign}/run-now', [CampaignController::class, 'runNow']);
+    Route::delete('/campaigns/{campaign}', [CampaignController::class, 'destroy']);
 });
