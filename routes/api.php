@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClientController;
+use App\Http\Controllers\Api\CommunicationController;
+use App\Http\Controllers\Api\FollowUpController;
 use App\Http\Controllers\Api\MasterController;
 use Illuminate\Support\Facades\Route;
 
@@ -35,4 +37,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/clients/{client}', [ClientController::class, 'update']);
     Route::delete('/clients/{client}', [ClientController::class, 'destroy']);
     Route::post('/clients/{client}/categories', [ClientController::class, 'syncCategories']);
+
+    // Communications & 0-9 Ratings
+    Route::get('/communications', [CommunicationController::class, 'index']);
+    Route::get('/clients/{client}/communications', [CommunicationController::class, 'clientHistory']);
+    Route::post('/clients/{client}/communications', [CommunicationController::class, 'store']);
+
+    // Follow-ups
+    Route::get('/follow-ups', [FollowUpController::class, 'index']);
+    Route::get('/follow-ups/today', [FollowUpController::class, 'today']);
+    Route::get('/clients/{client}/follow-ups', [FollowUpController::class, 'clientFollowUps']);
+    Route::post('/clients/{client}/follow-ups', [FollowUpController::class, 'store']);
+    Route::post('/follow-ups/{followUp}/complete', [FollowUpController::class, 'complete']);
+    Route::post('/follow-ups/{followUp}/reschedule', [FollowUpController::class, 'reschedule']);
 });

@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\ClientCsvController;
 use App\Livewire\Clients\Index as ClientsIndex;
+use App\Livewire\Clients\Show as ClientsShow;
+use App\Livewire\Communications\Index as CommunicationsIndex;
+use App\Livewire\FollowUps\Index as FollowUpsIndex;
 use App\Livewire\Masters\Index as MastersIndex;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Process;
@@ -25,6 +28,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/clients', ClientsIndex::class)->name('clients.index');
     Route::get('/clients/export', [ClientCsvController::class, 'export'])->name('clients.export');
     Route::get('/clients/import-template', [ClientCsvController::class, 'template'])->name('clients.template');
+    Route::get('/clients/{client}', ClientsShow::class)->name('clients.show');
+    Route::get('/follow-ups', FollowUpsIndex::class)->name('follow-ups.index');
+    Route::get('/communications', CommunicationsIndex::class)->name('communications.index');
     Route::get('/masters', MastersIndex::class)->name('masters.index');
 
     Route::get('/git-info', function () {
