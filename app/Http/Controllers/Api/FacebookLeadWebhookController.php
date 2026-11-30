@@ -139,7 +139,7 @@ class FacebookLeadWebhookController extends Controller
             $response = Http::withToken($token)
                 ->timeout(10)
                 ->get("https://graph.facebook.com/v20.0/{$leadgenId}", [
-                    'fields' => 'created_time,id,ad_id,ad_name,adset_name,campaign_name,form_id,field_data',
+                    'fields' => 'created_time,id,ad_id,form_id,field_data',
                 ]);
 
             if ($response->successful()) {
@@ -170,6 +170,7 @@ class FacebookLeadWebhookController extends Controller
     {
         $flat = [];
         $extraAnswers = [];
+        $leadgenId = (string) ($context['leadgen_id'] ?? $context['id'] ?? '');
 
         foreach ($fieldData as $field) {
             $key = strtolower(trim((string) ($field['name'] ?? '')));
@@ -181,7 +182,7 @@ class FacebookLeadWebhookController extends Controller
 
             $flat[$key] = $val;
 
-            if (in_array($key, ['full_name', 'name', 'first_name', 'last_name', 'phone_number', 'phone', 'mobile', 'email', 'city', 'state', 'street_address', 'zip_code', 'post_code'], true)) {
+            if (in_array($key, ['full_name', 'name', 'first_name', 'last_name', 'phone_number', 'phone', 'mobile', 'whatsapp_number', 'email', 'city', 'state', 'street_address', 'zip_code', 'post_code'], true)) {
                 continue;
             }
 
@@ -195,9 +196,39 @@ class FacebookLeadWebhookController extends Controller
             ?? trim(($flat['first_name'] ?? '').' '.($flat['last_name'] ?? ''))
             ?: 'Facebook Turf Lead';
 
-        $phone = $flat['phone_number'] ?? $flat['phone'] ?? $flat['mobile'] ?? null;
+        if (str_contains(strtolower($name), 'test lead: dummy data')) {
+            $shortId = $leadgenId !== '' ? substr(preg_replace('/\D/', '', $leadgenId), -4) : rand(1000, 9999);
+            $name = "Meta Test Turf Lead #{$shortId}";
+        }
+
+        $phone = $flat['phone_number'] ?? $flat['phone'] ?? $flat['mobile'] ?? $flat['whatsapp_number'] ?? null;
+        if (! $phone) {
+            foreach ($flat as $k => $v) {
+                if (str_contains($k, 'phone') || str_contains($k, 'mobile') || str_contains($k, 'whatsapp') || str_contains($k, 'contact_number')) {
+                    $phone = $v;
+                    break;
+                }
+            }
+        }
+
+        // Meta Lead Ads Testing Tool one-click "Create lead" sends "<test lead: dummy data for phone_number>" with no digits
+        $normalizedPhone = Client::normalizePhone($phone ? (string) $phone : null);
+        if ((! $normalizedPhone || strlen($normalizedPhone) < 10) && ($leadgenId !== '' || ! empty($flat))) {
+            $idDigits = preg_replace('/\D/', '', $leadgenId);
+            $normalizedPhone = '99'.str_pad(substr($idDigits ?: (string) time(), -8), 8, '0', STR_PAD_LEFT);
+            $extraAnswers[] = 'Note: Meta Test Lead placeholder phone generated (use Preview Form in Testing Tool to test real phone numbers)';
+        }
+
         $email = $flat['email'] ?? null;
+        if ($email && str_contains(strtolower($email), 'test lead: dummy data')) {
+            $email = 'testlead@turf.infoleena.com';
+        }
+
         $city = $flat['city'] ?? null;
+        if ($city && str_contains(strtolower($city), 'test lead: dummy data')) {
+            $city = 'Mumbai';
+        }
+
         $state = $flat['state'] ?? null;
 
         // Check if any custom question contains the turf/company name
@@ -207,6 +238,9 @@ class FacebookLeadWebhookController extends Controller
                 $company = $v;
             }
         }
+        if ($company && str_contains(strtolower($company), 'test lead: dummy data')) {
+            $company = 'Meta Test Turf Arena';
+        }
 
         if (! empty($context['ad_name'])) {
             $extraAnswers[] = 'Ad: '.$context['ad_name'];
@@ -214,13 +248,13 @@ class FacebookLeadWebhookController extends Controller
         if (! empty($context['campaign_name'])) {
             $extraAnswers[] = 'Campaign: '.$context['campaign_name'];
         }
-        if (! empty($context['leadgen_id']) || ! empty($context['id'])) {
-            $extraAnswers[] = 'Meta Lead ID: '.($context['leadgen_id'] ?? $context['id']);
+        if ($leadgenId !== '') {
+            $extraAnswers[] = 'Meta Lead ID: '.$leadgenId;
         }
 
         return [
             'name' => $name,
-            'mobile' => $phone,
+            'mobile' => $normalizedPhone ?: $phone,
             'email' => $email,
             'city' => $city,
             'state' => $state,

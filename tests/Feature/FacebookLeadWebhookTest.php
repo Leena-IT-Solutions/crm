@@ -112,4 +112,44 @@ class FacebookLeadWebhookTest extends TestCase
             'city' => 'Thane',
         ]);
     }
+
+    public function test_facebook_lead_ads_testing_tool_dummy_data_is_ingested_cleanly(): void
+    {
+        Setting::set('facebook_page_access_token', 'fake_page_token_123', 'facebook');
+
+        Http::fake([
+            'https://graph.facebook.com/v20.0/4162706200526608*' => Http::response([
+                'id' => '4162706200526608',
+                'field_data' => [
+                    ['name' => 'full_name', 'values' => ['<test lead: dummy data for full_name>']],
+                    ['name' => 'phone_number', 'values' => ['<test lead: dummy data for phone_number>']],
+                    ['name' => 'email', 'values' => ['test@fb.com']],
+                ],
+            ], 200),
+        ]);
+
+        $this->postJson('/api/webhooks/facebook-leads', [
+            'object' => 'page',
+            'entry' => [
+                [
+                    'id' => '113283797112947',
+                    'changes' => [
+                        [
+                            'field' => 'leadgen',
+                            'value' => [
+                                'leadgen_id' => '4162706200526608',
+                                'page_id' => '113283797112947',
+                                'form_id' => '1119013791009976',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ])->assertOk()->assertJsonPath('processed', 1);
+
+        $this->assertDatabaseHas('clients', [
+            'mobile' => '9900526608',
+            'name' => 'Meta Test Turf Lead #6608',
+        ]);
+    }
 }
