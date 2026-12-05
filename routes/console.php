@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('crm:process-campaigns')->everyMinute()->withoutOverlapping();
 Schedule::command('crm:send-followup-reminders')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('crm:sync-facebook-leads')->everyFiveMinutes()->withoutOverlapping();

@@ -7,7 +7,7 @@
                         Team Roles &amp; Messaging Provider Settings
                     </h2>
                     <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                        Manage Admin, Manager, and Executive accounts (client visibility rules) and SMS / Meta WhatsApp API keys.
+                        Manage Admin, Manager, and Executive accounts (client visibility rules) and SMS / Meta WhatsApp &amp; Lead Ads API keys.
                     </p>
                 </div>
 
@@ -24,20 +24,20 @@
     <div class="py-6 px-4 sm:px-6 lg:px-8 space-y-6">
         @if (session('status_banner'))
             <div role="status" class="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 text-sm font-medium text-emerald-700 dark:text-emerald-300">
-                {{ session('status_banner') }}
+                ✓ {{ session('status_banner') }}
             </div>
         @endif
 
         <div class="border-b border-gray-200 dark:border-gray-800">
             <div role="tablist" aria-label="Settings sections" class="flex items-center gap-6">
                 <button type="button" role="tab" aria-selected="{{ $tab === 'users' ? 'true' : 'false' }}" wire:click="setTab('users')"
-                        class="pb-3 text-sm font-semibold {{ $tab === 'users' ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400' }}">
+                        class="pb-3 text-sm font-semibold {{ $tab === 'users' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-500' : 'text-gray-500 dark:text-gray-400' }}">
                     Users &amp; Roles ({{ $users->count() }})
                 </button>
                 @if(auth()->user()->isAdmin())
                     <button type="button" role="tab" aria-selected="{{ $tab === 'providers' ? 'true' : 'false' }}" wire:click="setTab('providers')"
-                            class="pb-3 text-sm font-semibold {{ $tab === 'providers' ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400' }}">
-                        SMS &amp; WhatsApp API Credentials
+                            class="pb-3 text-sm font-semibold {{ $tab === 'providers' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-500' : 'text-gray-500 dark:text-gray-400' }}">
+                        SMS, WhatsApp &amp; Facebook Lead Ads
                     </button>
                 @endif
             </div>
@@ -93,7 +93,219 @@
                 </div>
             </div>
         @else
-            <form wire:submit="saveProviders" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <form wire:submit="saveProviders" aria-label="Messaging and Facebook Lead Ads configuration" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Meta Facebook Lead Ads & External Website Lead Intake Card -->
+                <div class="lg:col-span-2 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-5">
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-4">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="text-base font-bold text-gray-900 dark:text-white">
+                                    Meta Facebook Lead Ads &amp; Website Lead Intake (TurfBooking)
+                                </h3>
+                                @if($fbSavedPageName)
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                        ● {{ $fbSavedPageName }} ({{ $fbSavedPageId }})
+                                    </span>
+                                @endif
+                            </div>
+                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                Real-time <code class="text-emerald-500">leadgen</code> webhook + automatic 5-minute Graph API background sync (<code class="text-indigo-400">crm:sync-facebook-leads</code>) so no ad lead is ever missed.
+                                @if($fbLastSyncAt)
+                                    <span class="ml-1 text-gray-400">· Last synced: {{ \Carbon\Carbon::parse($fbLastSyncAt)->diffForHumans() }}</span>
+                                @endif
+                            </p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button"
+                                    wire:click="checkFacebookConnection"
+                                    wire:loading.attr="disabled"
+                                    wire:target="checkFacebookConnection,syncFacebookLeadsNow,exchangePermanentFacebookToken"
+                                    class="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 px-3.5 py-2 text-xs font-semibold text-gray-800 dark:text-gray-200">
+                                <span wire:loading.remove wire:target="checkFacebookConnection">🔍 Check Token &amp; Forms</span>
+                                <span wire:loading wire:target="checkFacebookConnection">Checking…</span>
+                            </button>
+
+                            <button type="button"
+                                    wire:click="syncFacebookLeadsNow"
+                                    wire:loading.attr="disabled"
+                                    wire:target="checkFacebookConnection,syncFacebookLeadsNow,exchangePermanentFacebookToken"
+                                    class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-emerald-600/20">
+                                <span wire:loading.remove wire:target="syncFacebookLeadsNow">⬇ Sync Missing Facebook Leads Now</span>
+                                <span wire:loading wire:target="syncFacebookLeadsNow">Syncing Leads…</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Live Status Banners -->
+                    @if($fbExchangeResult)
+                        <div role="status" aria-live="polite"
+                             class="rounded-2xl border px-4 py-3 text-xs leading-relaxed {{ !empty($fbExchangeResult['ok']) ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300' }}">
+                            <p class="font-bold">{{ !empty($fbExchangeResult['ok']) ? '✓ Permanent Page Token Generated' : '✕ Token Exchange Failed' }}</p>
+                            <p class="mt-0.5">{{ $fbExchangeResult['message'] ?? '' }}</p>
+                        </div>
+                    @endif
+
+                    @if($fbSyncResult)
+                        <div role="status" aria-live="polite"
+                             class="rounded-2xl border px-4 py-3 text-xs leading-relaxed {{ !empty($fbSyncResult['ok']) ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300' }}">
+                            <p class="font-bold">
+                                {{ !empty($fbSyncResult['ok']) ? '✓ Facebook Lead Sync Complete' : '⚠ Facebook Lead Sync Issue' }}
+                            </p>
+                            <p class="mt-0.5">{{ $fbSyncResult['message'] ?? '' }}</p>
+                        </div>
+                    @endif
+
+                    @if($fbDiagnostics)
+                        <div role="status" aria-live="polite"
+                             class="rounded-2xl border p-4 text-xs space-y-2 {{ !empty($fbDiagnostics['ok']) ? 'bg-indigo-500/10 border-indigo-500/30 text-gray-800 dark:text-gray-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300' }}">
+                            <div class="font-bold flex flex-wrap items-center gap-2">
+                                <span>{{ !empty($fbDiagnostics['ok']) ? '✓ Token Active' : '✕ Token Expired / Invalid' }}:</span>
+                                <span>{{ $fbDiagnostics['message'] ?? '' }}</span>
+                            </div>
+
+                            @if(!empty($fbDiagnostics['ok']))
+                                @if($fbDiagnostics['is_permanent'] === false)
+                                    <p class="text-amber-600 dark:text-amber-400 font-semibold">
+                                        ⚠ Warning: Your current token is temporary and will expire! Open "Generate Never-Expiring Page Token" below so it never expires.
+                                    </p>
+                                @endif
+
+                                @if(!empty($fbDiagnostics['subscribed_apps']))
+                                    <p class="text-gray-600 dark:text-gray-300">
+                                        <span class="font-semibold">Subscribed Webhook Apps:</span>
+                                        {{ implode(' · ', $fbDiagnostics['subscribed_apps']) }}
+                                    </p>
+                                @else
+                                    <p class="text-amber-600 dark:text-amber-400">
+                                        ⚠ No apps currently shown under Page subscribed_apps (5-minute automatic lead sync will still pull leads directly from your forms).
+                                    </p>
+                                @endif
+
+                                @if(!empty($fbDiagnostics['forms']))
+                                    <div>
+                                        <span class="font-semibold">Lead Forms Found on Page ({{ count($fbDiagnostics['forms']) }}):</span>
+                                        <ul class="mt-1 list-disc list-inside space-y-0.5 font-mono text-[11px]">
+                                            @foreach($fbDiagnostics['forms'] as $f)
+                                                <li>
+                                                    {{ $f['name'] }} (ID: {{ $f['id'] }}) — {{ $f['status'] }}
+                                                    @if($f['leads_count'] !== null)
+                                                        · <strong>{{ $f['leads_count'] }} lead(s)</strong>
+                                                    @endif
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                @elseif(!empty($fbDiagnostics['forms_error']))
+                                    <p class="text-rose-500">Lead Forms API Error: {{ $fbDiagnostics['forms_error'] }}</p>
+                                @endif
+                            @endif
+                        </div>
+                    @endif
+
+                    <!-- 1-Click Never-Expiring Permanent Page Token Generator -->
+                    <details class="rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-4" @if(empty($facebookPageAccessToken)) open @endif>
+                        <summary class="cursor-pointer text-xs font-bold text-indigo-600 dark:text-indigo-400 select-none">
+                            🔐 Generate Never-Expiring (Permanent) Page Token &amp; Auto-Sync All Leads (Recommended — Fixes 1-Hour Graph Explorer Expiry)
+                        </summary>
+                        <div class="mt-4 space-y-4 text-xs">
+                            <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+                                Tokens copied directly from Meta's <strong>Graph API Explorer</strong> expire after <strong>1 hour</strong>. Paste your <strong>App ID</strong>, <strong>App Secret</strong> (from <em>Meta App Dashboard → App settings → Basic</em>), and a fresh 1-hour <strong>User Token</strong> (from Graph API Explorer with <code class="text-indigo-400">User Token</code> selected and <code class="text-indigo-400">leads_retrieval, pages_show_list, pages_read_engagement, pages_manage_ads, pages_manage_metadata</code> checked). Clicking the button below exchanges it into a <strong>Never-Expiring Page Token</strong> and immediately imports all missed leads!
+                            </p>
+
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <x-input-label for="facebookAppId" value="Meta App ID" />
+                                    <x-text-input wire:model="facebookAppId" id="facebookAppId" name="facebook_app_id" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" class="mt-1 block w-full font-mono text-xs" placeholder="1522114082545120" />
+                                </div>
+
+                                <div>
+                                    <x-input-label for="facebookAppSecret" value="Meta App Secret" />
+                                    <x-text-input wire:model="facebookAppSecret" id="facebookAppSecret" name="facebook_app_secret" type="password" autocomplete="off" class="mt-1 block w-full font-mono text-xs" placeholder="Paste App Secret from Basic Settings" />
+                                </div>
+
+                                <div>
+                                    <x-input-label for="facebookShortLivedUserToken" value="Fresh User Token (from Graph Explorer)" />
+                                    <x-text-input wire:model="facebookShortLivedUserToken" id="facebookShortLivedUserToken" name="facebook_short_lived_user_token" type="password" autocomplete="off" class="mt-1 block w-full font-mono text-xs" placeholder="EAA... (keep 'User Token' selected)" />
+                                </div>
+                            </div>
+
+                            <div class="flex justify-end">
+                                <button type="button"
+                                        wire:click="exchangePermanentFacebookToken"
+                                        wire:loading.attr="disabled"
+                                        wire:target="exchangePermanentFacebookToken"
+                                        class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-600/25">
+                                    <span wire:loading.remove wire:target="exchangePermanentFacebookToken">⚡ Generate Permanent Token &amp; Import Missed Leads</span>
+                                    <span wire:loading wire:target="exchangePermanentFacebookToken">Exchanging Token &amp; Importing Leads…</span>
+                                </button>
+                            </div>
+                        </div>
+                    </details>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <x-input-label for="facebookPageAccessToken" value="Saved Facebook Page Access Token (Leena IT Solutions)" />
+                            <x-text-input wire:model="facebookPageAccessToken" id="facebookPageAccessToken" name="facebook_page_access_token" type="password" autocomplete="off" class="mt-1 block w-full font-mono text-sm" placeholder="EAAG..." />
+                            <p class="mt-1 text-[11px] text-gray-400">
+                                Webhook Callback URL: <code class="text-indigo-400">{{ url('/api/webhooks/facebook-leads') }}</code>
+                            </p>
+                        </div>
+
+                        <div>
+                            <x-input-label for="facebookLeadFormId" value="Primary Lead Form ID (Optional — Auto-detects all Page forms)" />
+                            <x-text-input wire:model="facebookLeadFormId" id="facebookLeadFormId" name="facebook_lead_form_id" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" class="mt-1 block w-full font-mono text-sm" placeholder="1119013791009976" />
+                            <p class="mt-1 text-[11px] text-gray-400">
+                                Pre-filled with your <strong>Turf Owner Onboarding Form</strong> (<code class="text-emerald-400">1119013791009976</code>).
+                            </p>
+                        </div>
+
+                        <div>
+                            <x-input-label for="facebookLeadsVerifyToken" value="Facebook Leads Webhook Verify Token" />
+                            <x-text-input wire:model="facebookLeadsVerifyToken" id="facebookLeadsVerifyToken" name="facebook_leads_verify_token" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" class="mt-1 block w-full font-mono text-sm" />
+                            <p class="mt-1 text-[11px] text-gray-400">
+                                Subscribe to the <code class="text-emerald-400">leadgen</code> webhook field on your Meta App / Page.
+                            </p>
+                        </div>
+
+                        <div>
+                            <x-input-label for="facebookLeadsDefaultCategory" value="Default Category Tag for Incoming Facebook Leads" />
+                            <x-text-input wire:model="facebookLeadsDefaultCategory" id="facebookLeadsDefaultCategory" name="facebook_leads_default_category" type="text" class="mt-1 block w-full text-sm" placeholder="Turf Booking" />
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <x-input-label for="crmIntakeApiKey" value="Website Lead Intake API Key (X-CRM-Webhook-Key)" />
+                            <x-text-input wire:model="crmIntakeApiKey" id="crmIntakeApiKey" name="crm_intake_api_key" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" class="mt-1 block w-full font-mono text-sm" />
+                            <p class="mt-1 text-[11px] text-gray-400">
+                                Website Intake Endpoint: <code class="text-indigo-400">{{ url('/api/webhooks/lead-intake') }}</code>
+                            </p>
+                        </div>
+                    </div>
+
+                    @if(!empty($fbRecentLogs))
+                        <details class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/50 p-3.5">
+                            <summary class="cursor-pointer text-xs font-semibold text-gray-600 dark:text-gray-300 select-none">
+                                📋 Recent Facebook Webhook &amp; Sync Activity Log ({{ count($fbRecentLogs) }})
+                            </summary>
+                            <div class="mt-3 space-y-1.5 max-h-56 overflow-y-auto font-mono text-[11px]">
+                                @foreach($fbRecentLogs as $entry)
+                                    <div class="flex flex-wrap items-start gap-2 rounded-lg px-2.5 py-1.5 {{ ($entry['status'] ?? '') === 'ok' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/10 text-rose-700 dark:text-rose-300' }}">
+                                        <span class="opacity-75 shrink-0">[{{ $entry['time'] ?? '' }}]</span>
+                                        <span class="uppercase font-bold shrink-0">[{{ $entry['type'] ?? 'log' }}]</span>
+                                        <span class="break-all">{{ $entry['message'] ?? '' }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </details>
+                    @endif
+
+                    <div class="pt-2 text-end">
+                        <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-6 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-600/25">
+                            Save Facebook &amp; Intake Settings
+                        </button>
+                    </div>
+                </div>
+
                 <!-- SMS Provider Card -->
                 <div class="rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-4">
                     <h3 class="text-base font-bold text-gray-900 dark:text-white border-b border-gray-200 dark:border-gray-800 pb-3">
@@ -160,57 +372,6 @@
                     <div class="pt-2 text-end">
                         <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-6 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-600/25">
                             Save All Provider Credentials
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Meta Facebook Lead Ads & External Website Lead Intake Card -->
-                <div class="lg:col-span-2 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-gray-200 dark:border-gray-800 pb-3">
-                        <div>
-                            <h3 class="text-base font-bold text-gray-900 dark:text-white">
-                                Meta Facebook Lead Ads &amp; Website Lead Intake (TurfBooking)
-                            </h3>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">
-                                Automatically capture leads from Facebook Instant Lead Forms and turf.infoleena.com into CRM Clients &amp; Today's Follow-Ups.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <x-input-label for="facebookPageAccessToken" value="Facebook Page Access Token (For Graph API Lead Fetch)" />
-                            <x-text-input wire:model="facebookPageAccessToken" id="facebookPageAccessToken" name="facebook_page_access_token" type="password" autocomplete="off" class="mt-1 block w-full font-mono text-sm" placeholder="EAAG..." />
-                            <p class="mt-1 text-[11px] text-gray-400">
-                                Facebook Webhook URL: <code class="text-indigo-400">{{ url('/api/webhooks/facebook-leads') }}</code>
-                            </p>
-                        </div>
-
-                        <div>
-                            <x-input-label for="facebookLeadsVerifyToken" value="Facebook Leads Webhook Verify Token" />
-                            <x-text-input wire:model="facebookLeadsVerifyToken" id="facebookLeadsVerifyToken" name="facebook_leads_verify_token" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" class="mt-1 block w-full font-mono text-sm" />
-                            <p class="mt-1 text-[11px] text-gray-400">
-                                Subscribe to the <code class="text-emerald-400">leadgen</code> webhook field on your Meta App / Page.
-                            </p>
-                        </div>
-
-                        <div>
-                            <x-input-label for="facebookLeadsDefaultCategory" value="Default Category Tag for Incoming Facebook Leads" />
-                            <x-text-input wire:model="facebookLeadsDefaultCategory" id="facebookLeadsDefaultCategory" name="facebook_leads_default_category" type="text" class="mt-1 block w-full text-sm" placeholder="Turf Booking" />
-                        </div>
-
-                        <div>
-                            <x-input-label for="crmIntakeApiKey" value="Website Lead Intake API Key (X-CRM-Webhook-Key)" />
-                            <x-text-input wire:model="crmIntakeApiKey" id="crmIntakeApiKey" name="crm_intake_api_key" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" class="mt-1 block w-full font-mono text-sm" />
-                            <p class="mt-1 text-[11px] text-gray-400">
-                                Website Intake Endpoint: <code class="text-indigo-400">{{ url('/api/webhooks/lead-intake') }}</code>
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="pt-2 text-end">
-                        <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-6 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-600/25">
-                            Save Facebook &amp; Intake Settings
                         </button>
                     </div>
                 </div>

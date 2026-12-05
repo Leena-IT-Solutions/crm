@@ -152,4 +152,97 @@ class FacebookLeadWebhookTest extends TestCase
             'name' => 'Meta Test Turf Lead #6608',
         ]);
     }
+
+    public function test_permanent_page_token_exchange_saves_never_expiring_token_and_subscribes_page(): void
+    {
+        Http::fake([
+            'https://graph.facebook.com/v20.0/oauth/access_token*' => Http::response([
+                'access_token' => 'long_lived_user_token_60d',
+                'token_type' => 'bearer',
+                'expires_in' => 5184000,
+            ], 200),
+            'https://graph.facebook.com/v20.0/me/accounts*' => Http::response([
+                'data' => [
+                    [
+                        'id' => '113283797112947',
+                        'name' => 'Leena IT Solutions',
+                        'access_token' => 'permanent_never_expiring_page_token_xyz',
+                    ],
+                ],
+            ], 200),
+            'https://graph.facebook.com/v20.0/113283797112947/subscribed_apps*' => Http::response([
+                'success' => true,
+            ], 200),
+        ]);
+
+        $service = app(\App\Services\FacebookLeadSyncService::class);
+        $res = $service->exchangeForPermanentPageToken('1522114082545120', 'secret_abc', 'short_user_token_1h');
+
+        $this->assertTrue($res['ok']);
+        $this->assertTrue($res['subscribed']);
+        $this->assertSame('permanent_never_expiring_page_token_xyz', Setting::get('facebook_page_access_token'));
+        $this->assertSame('113283797112947', Setting::get('facebook_page_id'));
+        $this->assertSame('Leena IT Solutions', Setting::get('facebook_page_name'));
+    }
+
+    public function test_sync_facebook_leads_command_imports_missed_leads_idempotently_and_skips_dummy_test_leads(): void
+    {
+        Setting::set('facebook_page_access_token', 'permanent_page_token', 'facebook');
+
+        Http::fake([
+            'https://graph.facebook.com/v20.0/me/leadgen_forms*' => Http::response([
+                'data' => [
+                    [
+                        'id' => '1119013791009976',
+                        'name' => 'Turf Owner Onboarding Form',
+                        'status' => 'ACTIVE',
+                    ],
+                ],
+            ], 200),
+            'https://graph.facebook.com/v20.0/1119013791009976/leads*' => Http::response([
+                'data' => [
+                    [
+                        'id' => 'lead_real_2',
+                        'created_time' => '2026-12-04T10:15:00+0000',
+                        'field_data' => [
+                            ['name' => 'full_name', 'values' => ['Rohan Patil']],
+                            ['name' => 'phone_number', 'values' => ['+919822001122']],
+                            ['name' => 'city', 'values' => ['Pune']],
+                            ['name' => 'turf_name', 'values' => ['GreenBox Turf Pune']],
+                        ],
+                    ],
+                    [
+                        'id' => 'lead_real_1',
+                        'created_time' => '2026-12-02T09:00:00+0000',
+                        'field_data' => [
+                            ['name' => 'full_name', 'values' => ['Amit Shah']],
+                            ['name' => 'phone_number', 'values' => ['9833445566']],
+                            ['name' => 'city', 'values' => ['Surat']],
+                        ],
+                    ],
+                    [
+                        'id' => 'lead_dummy_test',
+                        'created_time' => '2026-11-30T00:25:00+0000',
+                        'field_data' => [
+                            ['name' => 'full_name', 'values' => ['<test lead: dummy data for full_name>']],
+                            ['name' => 'phone_number', 'values' => ['<test lead: dummy data for phone_number>']],
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $this->artisan('crm:sync-facebook-leads')->assertSuccessful();
+
+        $this->assertSame(2, Client::count());
+        $this->assertDatabaseHas('clients', ['mobile' => '9822001122', 'company' => 'GreenBox Turf Pune']);
+        $this->assertDatabaseHas('clients', ['mobile' => '9833445566', 'name' => 'Amit Shah']);
+
+        // Running sync again must be 100% idempotent (no duplicate clients or duplicate communications)
+        $service = app(\App\Services\FacebookLeadSyncService::class);
+        $secondRun = $service->syncLeadsFromFacebook();
+        $this->assertSame(0, $secondRun['imported']);
+        $this->assertSame(2, $secondRun['already_synced']);
+        $this->assertSame(1, Client::where('mobile', '9822001122')->first()->communications()->count());
+    }
 }

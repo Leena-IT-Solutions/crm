@@ -4,6 +4,7 @@ namespace App\Livewire\Settings;
 
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\FacebookLeadSyncService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -41,12 +42,27 @@ class Index extends Component
     public string $facebookPageAccessToken = '';
     public string $facebookLeadsVerifyToken = 'crm_meta_verify_2026';
     public string $facebookLeadsDefaultCategory = 'Turf Booking';
+    public string $facebookLeadFormId = '';
     public string $crmIntakeApiKey = 'lits_crm_intake_2026';
+
+    // Permanent Page Token Exchange Helpers
+    public string $facebookAppId = '';
+    public string $facebookAppSecret = '';
+    public string $facebookShortLivedUserToken = '';
+
+    // Live Diagnostics & Sync Feedback
+    public ?array $fbDiagnostics = null;
+    public ?array $fbSyncResult = null;
+    public ?array $fbExchangeResult = null;
 
     public function mount(): void
     {
         if (! Auth::user()->canViewAllClients()) {
             abort(403);
+        }
+
+        if (request()->query('tab') === 'providers' && Auth::user()->isAdmin()) {
+            $this->tab = 'providers';
         }
 
         $this->smsProvider = (string) Setting::get('sms_provider', 'log');
@@ -63,7 +79,11 @@ class Index extends Component
         $this->facebookPageAccessToken = (string) Setting::get('facebook_page_access_token', '');
         $this->facebookLeadsVerifyToken = (string) Setting::get('facebook_leads_verify_token', 'crm_meta_verify_2026');
         $this->facebookLeadsDefaultCategory = (string) Setting::get('facebook_leads_default_category', 'Turf Booking');
+        $this->facebookLeadFormId = (string) Setting::get('facebook_lead_form_id', '1119013791009976');
         $this->crmIntakeApiKey = (string) Setting::get('crm_intake_api_key', 'lits_crm_intake_2026');
+
+        $this->facebookAppId = (string) Setting::get('facebook_app_id', '1522114082545120');
+        $this->facebookAppSecret = (string) Setting::get('facebook_app_secret', '');
     }
 
     public function setTab(string $tab): void
@@ -156,18 +176,80 @@ class Index extends Component
         Setting::set('whatsapp_access_token', trim($this->whatsappAccessToken), 'whatsapp');
         Setting::set('whatsapp_verify_token', trim($this->whatsappVerifyToken), 'whatsapp');
 
-        Setting::set('facebook_page_access_token', trim($this->facebookPageAccessToken), 'facebook');
-        Setting::set('facebook_leads_verify_token', trim($this->facebookLeadsVerifyToken) ?: 'crm_meta_verify_2026', 'facebook');
-        Setting::set('facebook_leads_default_category', trim($this->facebookLeadsDefaultCategory) ?: 'Turf Booking', 'facebook');
-        Setting::set('crm_intake_api_key', trim($this->crmIntakeApiKey) ?: 'lits_crm_intake_2026', 'facebook');
+        $this->persistFacebookSettings();
 
         session()->flash('status_banner', 'SMS, WhatsApp & Facebook Lead Ads settings saved successfully.');
     }
 
-    public function render()
+    public function checkFacebookConnection(FacebookLeadSyncService $service): void
+    {
+        if (! Auth::user()->isAdmin()) {
+            abort(403);
+        }
+
+        $this->persistFacebookSettings();
+        $this->fbDiagnostics = $service->diagnoseConnection();
+    }
+
+    public function exchangePermanentFacebookToken(FacebookLeadSyncService $service): void
+    {
+        if (! Auth::user()->isAdmin()) {
+            abort(403);
+        }
+
+        $this->persistFacebookSettings();
+
+        $result = $service->exchangeForPermanentPageToken(
+            $this->facebookAppId,
+            $this->facebookAppSecret,
+            $this->facebookShortLivedUserToken,
+            'Leena IT Solutions'
+        );
+
+        $this->fbExchangeResult = $result;
+
+        if (! empty($result['ok']) && ! empty($result['token'])) {
+            $this->facebookPageAccessToken = (string) $result['token'];
+            $this->facebookShortLivedUserToken = '';
+            $this->fbDiagnostics = $service->diagnoseConnection();
+            $this->fbSyncResult = $service->syncLeadsFromFacebook(100);
+        }
+    }
+
+    public function syncFacebookLeadsNow(FacebookLeadSyncService $service): void
+    {
+        if (! Auth::user()->isAdmin()) {
+            abort(403);
+        }
+
+        $this->persistFacebookSettings();
+        $this->fbSyncResult = $service->syncLeadsFromFacebook(100);
+    }
+
+    protected function persistFacebookSettings(): void
+    {
+        Setting::set('facebook_page_access_token', trim($this->facebookPageAccessToken), 'facebook');
+        Setting::set('facebook_leads_verify_token', trim($this->facebookLeadsVerifyToken) ?: 'crm_meta_verify_2026', 'facebook');
+        Setting::set('facebook_leads_default_category', trim($this->facebookLeadsDefaultCategory) ?: 'Turf Booking', 'facebook');
+        Setting::set('facebook_lead_form_id', trim($this->facebookLeadFormId), 'facebook');
+        Setting::set('crm_intake_api_key', trim($this->crmIntakeApiKey) ?: 'lits_crm_intake_2026', 'facebook');
+
+        if (trim($this->facebookAppId) !== '') {
+            Setting::set('facebook_app_id', trim($this->facebookAppId), 'facebook');
+        }
+        if (trim($this->facebookAppSecret) !== '') {
+            Setting::set('facebook_app_secret', trim($this->facebookAppSecret), 'facebook');
+        }
+    }
+
+    public function render(FacebookLeadSyncService $fbService)
     {
         return view('livewire.settings.index', [
             'users' => User::withCount('assignedClients')->orderBy('name')->get(),
+            'fbRecentLogs' => $fbService->getRecentLogs(),
+            'fbLastSyncAt' => Setting::get('facebook_last_sync_at'),
+            'fbSavedPageName' => Setting::get('facebook_page_name'),
+            'fbSavedPageId' => Setting::get('facebook_page_id'),
         ]);
     }
 }
