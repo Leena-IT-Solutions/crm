@@ -20,6 +20,13 @@ Route::get('/', function () {
         : redirect()->route('login');
 });
 
+Route::get('/keep-alive', function () {
+    return response()->json([
+        'authenticated' => auth()->check(),
+        'csrf_token' => csrf_token(),
+    ]);
+})->name('session.keep-alive');
+
 Route::view('dashboard', 'dashboard')
     ->middleware(['auth', 'verified'])
     ->name('dashboard');

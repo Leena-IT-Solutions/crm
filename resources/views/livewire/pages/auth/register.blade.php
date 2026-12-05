@@ -32,7 +32,7 @@ new #[Layout('layouts.guest')] class extends Component
 
         event(new Registered($user = User::create($validated)));
 
-        Auth::login($user);
+        Auth::login($user, true);
 
         $this->redirect(route('dashboard', absolute: false), navigate: true);
     }

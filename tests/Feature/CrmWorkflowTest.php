@@ -303,5 +303,12 @@ class CrmWorkflowTest extends TestCase
             'name' => 'Livewire Modal Client',
             'mobile' => '9844556677',
         ]);
+
+        // Verify persistent 365-day session lifetime & keep-alive endpoint
+        $this->assertGreaterThanOrEqual(525600, config('session.lifetime'));
+        $this->getJson('/keep-alive')
+            ->assertOk()
+            ->assertJsonPath('authenticated', true)
+            ->assertJsonStructure(['csrf_token']);
     }
 }

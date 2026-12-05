@@ -32,7 +32,7 @@ new #[Layout('layouts.guest')] class extends Component
         <!-- Email or Mobile -->
         <div>
             <x-input-label for="email" :value="__('Email or Mobile')" />
-            <x-text-input wire:model="form.email" id="email" class="block mt-1 w-full" type="text" name="email" required autofocus autocomplete="username" placeholder="Enter email or mobile number" />
+            <x-text-input wire:model="form.email" id="email" class="block mt-1 w-full" type="text" name="email" required autofocus autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Enter email or mobile number" />
             <x-input-error :messages="$errors->get('form.email')" class="mt-2" />
         </div>
 
@@ -43,16 +43,17 @@ new #[Layout('layouts.guest')] class extends Component
             <x-text-input wire:model="form.password" id="password" class="block mt-1 w-full"
                             type="password"
                             name="password"
+                            enterkeyhint="done"
                             required autocomplete="current-password" />
 
             <x-input-error :messages="$errors->get('form.password')" class="mt-2" />
         </div>
 
-        <!-- Remember Me -->
+        <!-- Keep Me Signed In -->
         <div class="block mt-4">
-            <label for="remember" class="inline-flex items-center">
+            <label for="remember" class="inline-flex items-center cursor-pointer">
                 <input wire:model="form.remember" id="remember" type="checkbox" class="rounded dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-indigo-600 shadow-sm focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:focus:ring-offset-gray-800" name="remember">
-                <span class="ms-2 text-sm text-gray-600 dark:text-gray-400">{{ __('Remember me') }}</span>
+                <span class="ms-2 text-sm text-gray-600 dark:text-gray-400">{{ __('Keep me signed in') }}</span>
             </label>
         </div>
 
