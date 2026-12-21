@@ -339,8 +339,8 @@ class CrmWorkflowTest extends TestCase
         $this->getJson('/api/app-version')
             ->assertOk()
             ->assertJsonPath('status', true)
-            ->assertJsonPath('version_name', '1.2.0')
-            ->assertJsonPath('version_code', 3)
+            ->assertJsonPath('version_name', '1.2.1')
+            ->assertJsonPath('version_code', 4)
             ->assertJsonPath('force_update', false)
             ->assertJsonPath('download_url', route('app.download'));
 
