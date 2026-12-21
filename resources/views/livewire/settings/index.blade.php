@@ -477,6 +477,14 @@
                         <x-input-error :messages="$errors->get('appReleaseNotes')" class="mt-1" />
                     </div>
 
+                    <label class="flex items-start gap-2.5 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 p-3.5 cursor-pointer">
+                        <input type="checkbox" wire:model="appForceUpdate" name="app_force_update" class="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500" />
+                        <span class="text-xs">
+                            <strong class="block text-gray-900 dark:text-white">Mandatory Auto-Update (Force Update)</strong>
+                            <span class="text-gray-500 dark:text-gray-400">When enabled, older Flutter app builds must install this update before continuing; when unchecked, users get an in-app auto-update prompt with a "Later" option.</span>
+                        </span>
+                    </label>
+
                     <div>
                         <x-input-label for="apkUpload" value="Upload New Release APK (Optional — replaces current APK)" />
                         <input wire:model="apkUpload" id="apkUpload" name="apk_upload" type="file" accept=".apk,application/vnd.android.package-archive"

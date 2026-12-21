@@ -61,8 +61,9 @@ class Index extends Component
     public ?array $fbExchangeResult = null;
 
     // Mobile App (Android APK) Release Settings
-    public string $appVersionName = '1.0.0';
-    public int $appVersionCode = 1;
+    public string $appVersionName = '1.1.0';
+    public int $appVersionCode = 2;
+    public bool $appForceUpdate = false;
     public string $appReleaseNotes = '';
     public $apkUpload = null;
 
@@ -100,6 +101,7 @@ class Index extends Component
         $release = MobileAppController::releaseInfo();
         $this->appVersionName = $release['version_name'];
         $this->appVersionCode = $release['version_code'];
+        $this->appForceUpdate = (bool) ($release['force_update'] ?? false);
         $this->appReleaseNotes = $release['release_notes'];
     }
 
@@ -293,6 +295,7 @@ class Index extends Component
 
         Setting::set('app_version_name', trim($this->appVersionName), 'mobile_app');
         Setting::set('app_version_code', (string) $this->appVersionCode, 'mobile_app');
+        Setting::set('app_force_update', $this->appForceUpdate ? '1' : '0', 'mobile_app');
         Setting::set('app_release_notes', trim($this->appReleaseNotes), 'mobile_app');
 
         session()->flash('status_banner', 'Mobile App release details & APK settings saved successfully.');

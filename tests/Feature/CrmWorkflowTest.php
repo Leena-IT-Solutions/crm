@@ -339,22 +339,32 @@ class CrmWorkflowTest extends TestCase
         $this->getJson('/api/app-version')
             ->assertOk()
             ->assertJsonPath('status', true)
-            ->assertJsonPath('version_name', '1.0.0')
+            ->assertJsonPath('version_name', '1.1.0')
+            ->assertJsonPath('version_code', 2)
+            ->assertJsonPath('force_update', false)
             ->assertJsonPath('download_url', route('app.download'));
 
-        // Admin can update release version metadata and non-APK uploads are rejected cleanly
+        // Admin can update release version metadata & force_update flag
         $admin = User::where('email', 'sandeep198558@gmail.com')->firstOrFail();
         Livewire::actingAs($admin)
             ->test(\App\Livewire\Settings\Index::class)
             ->call('setTab', 'mobile_app')
-            ->set('appVersionName', '1.1.0')
-            ->set('appVersionCode', 2)
-            ->set('appReleaseNotes', 'Faster lead sync and persistent login.')
+            ->set('appVersionName', '1.2.0')
+            ->set('appVersionCode', 3)
+            ->set('appForceUpdate', true)
+            ->set('appReleaseNotes', 'Faster lead sync and in-app auto-update.')
             ->call('saveMobileAppRelease')
             ->assertHasNoErrors();
 
-        $this->assertEquals('1.1.0', Setting::get('app_version_name'));
-        $this->assertEquals('2', Setting::get('app_version_code'));
+        $this->assertEquals('1.2.0', Setting::get('app_version_name'));
+        $this->assertEquals('3', Setting::get('app_version_code'));
+        $this->assertEquals('1', Setting::get('app_force_update'));
+
+        $this->getJson('/api/app-version')
+            ->assertOk()
+            ->assertJsonPath('version_name', '1.2.0')
+            ->assertJsonPath('version_code', 3)
+            ->assertJsonPath('force_update', true);
 
         // Public /download-app serves the bundled Android APK with proper MIME header & filename
         if (is_file(public_path('downloads/CRM-App.apk'))) {
@@ -365,7 +375,7 @@ class CrmWorkflowTest extends TestCase
                 (string) $dl->headers->get('Content-Type')
             );
             $this->assertStringContainsString(
-                'CRM-v1.1.0.apk',
+                'CRM-v1.2.0.apk',
                 (string) $dl->headers->get('Content-Disposition')
             );
             $this->assertEquals('1', Setting::get('app_download_count'));

@@ -39,29 +39,32 @@ class MobileAppController extends Controller
         $available = is_file($apkPath) && is_readable($apkPath);
         $sizeBytes = $available ? (int) filesize($apkPath) : 0;
 
-        $versionName = '1.0.0';
-        $versionCode = 1;
-        $releaseNotes = 'Full CRM mobile experience with multi-category clients, 1-tap Call / WhatsApp / SMS outreach, 0–9 interest & conversion scoring, follow-up reminders, and periodic campaigns.';
+        $versionName = '1.1.0';
+        $versionCode = 2;
+        $releaseNotes = 'In-app auto-update support, new CRM brand icons, multi-category clients, 1-tap Call / WhatsApp / SMS outreach, 0–9 interest & conversion scoring, follow-ups, and periodic campaigns.';
         $downloadCount = 0;
+        $forceUpdate = false;
 
         try {
             if (Schema::hasTable('settings')) {
-                $versionName = (string) (Setting::get('app_version_name', '1.0.0') ?: '1.0.0');
-                $versionCode = max(1, (int) Setting::get('app_version_code', 1));
+                $versionName = (string) (Setting::get('app_version_name', '1.1.0') ?: '1.1.0');
+                $versionCode = max(1, (int) Setting::get('app_version_code', 2));
                 $releaseNotes = (string) (Setting::get('app_release_notes', $releaseNotes) ?: $releaseNotes);
                 $downloadCount = max(0, (int) Setting::get('app_download_count', 0));
+                $forceUpdate = filter_var(Setting::get('app_force_update', '0'), FILTER_VALIDATE_BOOLEAN);
             }
         } catch (\Throwable) {
             // Gracefully fall back to defaults if database is not yet initialized.
         }
 
-        $safeVersion = preg_replace('/[^A-Za-z0-9._-]/', '', $versionName) ?: '1.0.0';
+        $safeVersion = preg_replace('/[^A-Za-z0-9._-]/', '', $versionName) ?: '1.1.0';
 
         return [
             'available' => $available,
             'apk_path' => $apkPath,
             'version_name' => $versionName,
             'version_code' => $versionCode,
+            'force_update' => $forceUpdate,
             'release_notes' => $releaseNotes,
             'size_bytes' => $sizeBytes,
             'size_formatted' => $available ? self::formatBytes($sizeBytes) : 'Pending upload',
@@ -132,6 +135,7 @@ class MobileAppController extends Controller
             'available' => $info['available'],
             'version_name' => $info['version_name'],
             'version_code' => $info['version_code'],
+            'force_update' => $info['force_update'],
             'release_notes' => $info['release_notes'],
             'size_bytes' => $info['size_bytes'],
             'size_formatted' => $info['size_formatted'],
