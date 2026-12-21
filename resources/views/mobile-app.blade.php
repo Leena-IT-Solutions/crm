@@ -7,6 +7,13 @@
 
         <title>{{ config('app.name', 'CRM') }} — Download Android Mobile App</title>
 
+        <!-- Favicons & App Icons -->
+        <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+        <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
+        <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+        <link rel="manifest" href="{{ asset('site.webmanifest') }}">
+        <meta name="theme-color" content="#4F46E5">
+
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet" />
 
@@ -16,10 +23,8 @@
         <!-- Top Portal Header -->
         <header class="bg-white/80 dark:bg-gray-900/80 backdrop-blur border-b border-gray-200 dark:border-gray-800">
             <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-                <a href="{{ url('/') }}" class="flex items-center gap-3">
-                    <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-500/30 font-bold text-xs">
-                        CRM
-                    </div>
+                <a href="{{ url('/') }}" class="flex items-center gap-3 group">
+                    <x-application-logo class="h-10 w-10 shrink-0 rounded-xl shadow-lg shadow-indigo-500/30 group-hover:scale-105 transition-transform" />
                     <div>
                         <span class="block text-base font-bold tracking-tight text-gray-900 dark:text-white">{{ config('app.name', 'CRM') }}</span>
                         <span class="block text-[11px] text-gray-500 dark:text-gray-400">Official Mobile App Portal</span>
@@ -54,11 +59,7 @@
                 <article class="rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 sm:p-10 shadow-sm space-y-6">
                     <header class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-gray-200 dark:border-gray-800 pb-6">
                         <div class="flex items-start gap-4">
-                            <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/25">
-                                <svg class="h-8 w-8" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
-                                </svg>
-                            </div>
+                            <x-application-logo class="h-16 w-16 shrink-0 rounded-2xl shadow-lg shadow-indigo-500/30" />
                             <div>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">
