@@ -19,6 +19,8 @@ class Index extends Component
 
     public string $name = '';
     public string $channel = 'whatsapp'; // whatsapp, sms, call
+    public string $deliveryMode = 'api'; // api, user_phone
+    public string $senderScope = 'all'; // all, assigned_only
     public ?int $templateId = null;
     public string $frequency = 'weekly'; // once, daily, weekly, every_n_days, monthly
     public int $intervalDays = 3;
@@ -47,6 +49,8 @@ class Index extends Component
         $this->editingId = null;
         $this->name = '';
         $this->channel = 'whatsapp';
+        $this->deliveryMode = 'api';
+        $this->senderScope = 'all';
         $this->templateId = MessageTemplate::where('channel', 'whatsapp')->value('id');
         $this->frequency = 'weekly';
         $this->intervalDays = 3;
@@ -73,6 +77,8 @@ class Index extends Component
         $this->editingId = $c->id;
         $this->name = $c->name;
         $this->channel = $c->channel;
+        $this->deliveryMode = $c->delivery_mode ?: 'api';
+        $this->senderScope = $c->sender_scope ?: 'all';
         $this->templateId = $c->template_id;
         $this->frequency = $c->frequency;
         $this->intervalDays = $c->interval_days ?: 3;
@@ -99,6 +105,7 @@ class Index extends Component
             $this->templateId = MessageTemplate::where('channel', $val)->value('id');
         } else {
             $this->templateId = null;
+            $this->deliveryMode = 'api';
         }
     }
 
@@ -107,6 +114,8 @@ class Index extends Component
         $rules = [
             'name' => ['required', 'string', 'max:150'],
             'channel' => ['required', 'in:whatsapp,sms,call'],
+            'deliveryMode' => ['required', 'in:api,user_phone'],
+            'senderScope' => ['required', 'in:all,assigned_only'],
             'frequency' => ['required', 'in:once,daily,weekly,every_n_days,monthly'],
             'sendTime' => ['required', 'string', 'max:10'],
             'startAt' => ['required', 'date'],
@@ -127,10 +136,13 @@ class Index extends Component
             'city' => trim($this->city) ?: null,
         ];
 
+        $effectiveMode = $this->channel === 'call' ? 'api' : $this->deliveryMode;
         $campaign = $this->editingId ? Campaign::findOrFail($this->editingId) : new Campaign(['created_by' => Auth::id()]);
         $campaign->fill([
             'name' => trim($this->name),
             'channel' => $this->channel,
+            'delivery_mode' => $effectiveMode,
+            'sender_scope' => $effectiveMode === 'user_phone' ? $this->senderScope : 'all',
             'template_id' => $this->channel === 'call' ? null : $this->templateId,
             'audience_filters' => $filters,
             'frequency' => $this->frequency,
@@ -157,11 +169,16 @@ class Index extends Component
         $c->save();
     }
 
-    public function runNow(int $id): void
+    public function runNow(int $id, bool $forceApi = true): void
     {
         $c = Campaign::findOrFail($id);
-        RunCampaignJob::dispatchSync($c->id);
-        session()->flash('status_banner', "Campaign '{$c->name}' executed! Dispatches/call-tasks logged.");
+        RunCampaignJob::dispatchSync($c->id, $forceApi);
+
+        if (! $forceApi && $c->channel !== 'call') {
+            session()->flash('status_banner', "Phone batch queued for '{$c->name}'! Open the CRM Android App → Outreach → Campaigns to dispatch from your SIM / WhatsApp.");
+        } else {
+            session()->flash('status_banner', "Campaign '{$c->name}' executed via Cloud API! Dispatches/call-tasks logged.");
+        }
     }
 
     public function deleteCampaign(int $id): void

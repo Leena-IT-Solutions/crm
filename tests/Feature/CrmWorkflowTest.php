@@ -339,8 +339,8 @@ class CrmWorkflowTest extends TestCase
         $this->getJson('/api/app-version')
             ->assertOk()
             ->assertJsonPath('status', true)
-            ->assertJsonPath('version_name', '1.1.0')
-            ->assertJsonPath('version_code', 2)
+            ->assertJsonPath('version_name', '1.2.0')
+            ->assertJsonPath('version_code', 3)
             ->assertJsonPath('force_update', false)
             ->assertJsonPath('download_url', route('app.download'));
 
@@ -349,21 +349,21 @@ class CrmWorkflowTest extends TestCase
         Livewire::actingAs($admin)
             ->test(\App\Livewire\Settings\Index::class)
             ->call('setTab', 'mobile_app')
-            ->set('appVersionName', '1.2.0')
-            ->set('appVersionCode', 3)
+            ->set('appVersionName', '1.3.0')
+            ->set('appVersionCode', 4)
             ->set('appForceUpdate', true)
             ->set('appReleaseNotes', 'Faster lead sync and in-app auto-update.')
             ->call('saveMobileAppRelease')
             ->assertHasNoErrors();
 
-        $this->assertEquals('1.2.0', Setting::get('app_version_name'));
-        $this->assertEquals('3', Setting::get('app_version_code'));
+        $this->assertEquals('1.3.0', Setting::get('app_version_name'));
+        $this->assertEquals('4', Setting::get('app_version_code'));
         $this->assertEquals('1', Setting::get('app_force_update'));
 
         $this->getJson('/api/app-version')
             ->assertOk()
-            ->assertJsonPath('version_name', '1.2.0')
-            ->assertJsonPath('version_code', 3)
+            ->assertJsonPath('version_name', '1.3.0')
+            ->assertJsonPath('version_code', 4)
             ->assertJsonPath('force_update', true);
 
         // Public /download-app serves the bundled Android APK with proper MIME header & filename
@@ -375,10 +375,122 @@ class CrmWorkflowTest extends TestCase
                 (string) $dl->headers->get('Content-Type')
             );
             $this->assertStringContainsString(
-                'CRM-v1.2.0.apk',
+                'CRM-v1.3.0.apk',
                 (string) $dl->headers->get('Content-Disposition')
             );
             $this->assertEquals('1', Setting::get('app_download_count'));
         }
+    }
+
+    public function test_user_phone_and_api_dual_campaign_delivery_modes(): void
+    {
+        $admin = User::where('email', 'sandeep198558@gmail.com')->firstOrFail();
+        $exec = User::create([
+            'name' => 'Phone Queue Exec',
+            'email' => 'phone_exec@crm.local',
+            'mobile' => '9000099999',
+            'password' => 'password',
+            'role' => 'executive',
+            'is_active' => true,
+        ]);
+
+        $status = ClientStatus::where('slug', 'interested')->firstOrFail();
+        $client1 = Client::create([
+            'name' => 'Vikram Patil',
+            'company' => 'Patil Sports Turf',
+            'mobile' => '9822001100',
+            'city' => 'Pune',
+            'status_id' => $status->id,
+            'assigned_to' => $exec->id,
+        ]);
+        $client2 = Client::create([
+            'name' => 'Sneha Kulkarni',
+            'company' => 'Kulkarni Academy',
+            'mobile' => '9822002200',
+            'city' => 'Mumbai',
+            'status_id' => $status->id,
+            'assigned_to' => $admin->id,
+        ]);
+
+        $tpl = MessageTemplate::where('channel', 'whatsapp')->firstOrFail();
+
+        // Create a User's Phone WhatsApp campaign scoped to assigned_only
+        Sanctum::actingAs($admin);
+        $createRes = $this->postJson('/api/campaigns', [
+            'name' => 'Personal WhatsApp Turf Outreach',
+            'channel' => 'whatsapp',
+            'delivery_mode' => 'user_phone',
+            'sender_scope' => 'assigned_only',
+            'template_id' => $tpl->id,
+            'frequency' => 'weekly',
+            'send_time' => '10:30',
+            'start_at' => today()->format('Y-m-d'),
+        ]);
+        $createRes->assertCreated()
+            ->assertJsonPath('campaign.delivery_mode', 'user_phone')
+            ->assertJsonPath('campaign.sender_scope', 'assigned_only');
+
+        $campaignId = $createRes->json('campaign.id');
+
+        // Scheduled background run marks pending_phone_batch_at & notifies assignees without calling Cloud API
+        $campaign = Campaign::findOrFail($campaignId);
+        $campaign->update(['next_run_at' => now()->subMinute()]);
+        $this->artisan('crm:process-campaigns')->assertSuccessful();
+
+        $campaign->refresh();
+        $this->assertNotNull($campaign->pending_phone_batch_at);
+        $this->assertEquals(0, $campaign->messageLogs()->count());
+        $this->assertGreaterThanOrEqual(1, $exec->notifications()->count());
+
+        // Executive fetches their personalized phone queue (only sees their own assigned client1)
+        Sanctum::actingAs($exec);
+        $queueRes = $this->getJson("/api/campaigns/{$campaignId}/phone-queue");
+        $queueRes->assertOk()
+            ->assertJsonPath('summary.total', 1)
+            ->assertJsonPath('summary.pending', 1)
+            ->assertJsonPath('queue.0.client_id', $client1->id)
+            ->assertJsonPath('queue.0.to', '919822001100');
+
+        // Executive logs phone WhatsApp dispatch & completes batch
+        $renderedBody = $queueRes->json('queue.0.message');
+        $this->postJson("/api/campaigns/{$campaignId}/log-phone-dispatch", [
+            'client_id' => $client1->id,
+            'status' => 'sent',
+            'to' => '919822001100',
+            'body' => $renderedBody,
+            'provider' => 'user_whatsapp_business',
+            'complete_batch' => true,
+        ])->assertOk();
+
+        $this->assertDatabaseHas('message_logs', [
+            'campaign_id' => $campaignId,
+            'client_id' => $client1->id,
+            'sent_by' => $exec->id,
+            'provider' => 'user_whatsapp_business',
+            'status' => 'sent',
+        ]);
+        $this->assertDatabaseHas('communications', [
+            'client_id' => $client1->id,
+            'user_id' => $exec->id,
+            'channel' => 'whatsapp',
+            'outcome' => 'message_sent',
+        ]);
+
+        // Re-fetching phone queue now marks client1 as already_sent_today = true
+        $this->getJson("/api/campaigns/{$campaignId}/phone-queue")
+            ->assertOk()
+            ->assertJsonPath('summary.sent_today', 1)
+            ->assertJsonPath('summary.pending', 0)
+            ->assertJsonPath('queue.0.already_sent_today', true);
+
+        // Admin can STILL force-run the same campaign via Official Cloud API on demand
+        Sanctum::actingAs($admin);
+        $this->postJson("/api/campaigns/{$campaignId}/run-now", ['force_api' => true])
+            ->assertOk();
+        $this->assertDatabaseHas('message_logs', [
+            'campaign_id' => $campaignId,
+            'client_id' => $client2->id,
+            'status' => 'sent',
+        ]);
     }
 }

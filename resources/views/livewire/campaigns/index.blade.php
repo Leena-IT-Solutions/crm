@@ -49,8 +49,20 @@
                                     </span>
                                 </th>
                                 <td data-label="Channel" class="py-3.5 px-4">
-                                    <span class="rounded-lg bg-indigo-500/15 px-2.5 py-0.5 text-xs font-bold uppercase text-indigo-500">{{ $c->channel }}</span>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="rounded-lg bg-indigo-500/15 px-2.5 py-0.5 text-xs font-bold uppercase text-indigo-500">{{ $c->channel }}</span>
+                                        @if($c->channel !== 'call')
+                                            <span class="rounded-lg px-2 py-0.5 text-[11px] font-bold {{ ($c->delivery_mode ?? 'api') === 'user_phone' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-sky-500/15 text-sky-600 dark:text-sky-400' }}">
+                                                {{ ($c->delivery_mode ?? 'api') === 'user_phone' ? '📱 User Phone' : '☁️ Cloud API' }}
+                                            </span>
+                                        @endif
+                                    </div>
                                     <span class="block text-xs text-gray-500 mt-0.5">{{ $c->channel === 'call' ? 'Generates Call Follow-ups' : ($c->template?->name ?? '—') }}</span>
+                                    @if($c->pending_phone_batch_at)
+                                        <span class="inline-block mt-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                                            ● Ready on Mobile App
+                                        </span>
+                                    @endif
                                 </td>
                                 <td data-label="Cadence" class="py-3.5 px-4 text-xs text-gray-700 dark:text-gray-300">
                                     <strong class="uppercase">{{ $c->frequency === 'every_n_days' ? "Every {$c->interval_days} days" : $c->frequency }}</strong>
@@ -67,10 +79,16 @@
                                 </td>
                                 <td data-label="Actions" class="py-3.5 px-4 text-end">
                                     <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
-                                        <button type="button" wire:click="runNow({{ $c->id }})"
+                                        <button type="button" wire:click="runNow({{ $c->id }}, true)"
                                                 class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white">
-                                            ▶ Run Now
+                                            {{ $c->channel === 'call' ? '▶ Generate Calls' : '☁️ Run via API' }}
                                         </button>
+                                        @if($c->channel !== 'call')
+                                            <button type="button" wire:click="runNow({{ $c->id }}, false)"
+                                                    class="rounded-xl bg-indigo-600/15 hover:bg-indigo-600/25 border border-indigo-500/30 px-2.5 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-300">
+                                                📱 Queue to Phone
+                                            </button>
+                                        @endif
                                         <button type="button" wire:click="toggleActive({{ $c->id }})"
                                                 class="rounded-xl border border-gray-300 dark:border-gray-700 px-2.5 py-1.5 text-xs font-semibold">
                                             {{ $c->is_active ? 'Pause' : 'Resume' }}
@@ -128,6 +146,44 @@
             </div>
 
             @if($channel !== 'call')
+                <fieldset class="rounded-2xl border border-gray-200 dark:border-gray-800 p-4 space-y-3">
+                    <legend class="px-2 text-xs font-bold uppercase text-indigo-500">Send Via (Delivery Method) *</legend>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label for="mode_api" class="flex items-start gap-2.5 rounded-2xl border p-3 cursor-pointer transition {{ $deliveryMode === 'api' ? 'border-indigo-500 bg-indigo-500/10' : 'border-gray-200 dark:border-gray-800' }}">
+                            <input type="radio" wire:model.live="deliveryMode" id="mode_api" name="delivery_mode" value="api" class="mt-0.5 text-indigo-600" />
+                            <span class="text-xs">
+                                <strong class="block text-gray-900 dark:text-white">☁️ Official Cloud API</strong>
+                                <span class="text-gray-500 dark:text-gray-400">100% automatic background dispatch via MSG91 / Fast2SMS or Meta WhatsApp Cloud API.</span>
+                            </span>
+                        </label>
+
+                        <label for="mode_phone" class="flex items-start gap-2.5 rounded-2xl border p-3 cursor-pointer transition {{ $deliveryMode === 'user_phone' ? 'border-emerald-500 bg-emerald-500/10' : 'border-gray-200 dark:border-gray-800' }}">
+                            <input type="radio" wire:model.live="deliveryMode" id="mode_phone" name="delivery_mode" value="user_phone" class="mt-0.5 text-emerald-600" />
+                            <span class="text-xs">
+                                <strong class="block text-gray-900 dark:text-white">📱 User's Phone (SIM / Personal WhatsApp)</strong>
+                                <span class="text-gray-500 dark:text-gray-400">Sends from the user's Android SIM card (auto-SMS) or installed WhatsApp / WhatsApp Business app.</span>
+                            </span>
+                        </label>
+                    </div>
+
+                    @if($deliveryMode === 'user_phone')
+                        <div class="pt-2 border-t border-gray-200 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+                            <span class="font-semibold text-gray-600 dark:text-gray-300">Who sends from their phone?</span>
+                            <div class="flex flex-wrap items-center gap-4">
+                                <label for="scope_all" class="inline-flex items-center gap-1.5 cursor-pointer">
+                                    <input type="radio" wire:model="senderScope" id="scope_all" name="sender_scope" value="all" class="text-emerald-600" />
+                                    <span>Single User (All Matching Clients)</span>
+                                </label>
+                                <label for="scope_assigned" class="inline-flex items-center gap-1.5 cursor-pointer">
+                                    <input type="radio" wire:model="senderScope" id="scope_assigned" name="sender_scope" value="assigned_only" class="text-emerald-600" />
+                                    <span>Each Executive (Assigned Clients Only)</span>
+                                </label>
+                            </div>
+                        </div>
+                    @endif
+                </fieldset>
+
                 <div>
                     <x-input-label for="campTemplate" value="Message Template *" />
                     <select wire:model="templateId" id="campTemplate" name="template_id" class="mt-1 block w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm" required>

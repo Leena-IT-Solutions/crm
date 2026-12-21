@@ -39,16 +39,16 @@ class MobileAppController extends Controller
         $available = is_file($apkPath) && is_readable($apkPath);
         $sizeBytes = $available ? (int) filesize($apkPath) : 0;
 
-        $versionName = '1.1.0';
-        $versionCode = 2;
-        $releaseNotes = 'In-app auto-update support, new CRM brand icons, multi-category clients, 1-tap Call / WhatsApp / SMS outreach, 0–9 interest & conversion scoring, follow-ups, and periodic campaigns.';
+        $versionName = '1.2.0';
+        $versionCode = 3;
+        $releaseNotes = 'Dual-mode Campaigns (Auto SIM SMS & 1-Tap Personal/Business WhatsApp Queue + Official Cloud API), in-app auto-update engine, and CRM brand icons.';
         $downloadCount = 0;
         $forceUpdate = false;
 
         try {
             if (Schema::hasTable('settings')) {
-                $versionName = (string) (Setting::get('app_version_name', '1.1.0') ?: '1.1.0');
-                $versionCode = max(1, (int) Setting::get('app_version_code', 2));
+                $versionName = (string) (Setting::get('app_version_name', '1.2.0') ?: '1.2.0');
+                $versionCode = max(1, (int) Setting::get('app_version_code', 3));
                 $releaseNotes = (string) (Setting::get('app_release_notes', $releaseNotes) ?: $releaseNotes);
                 $downloadCount = max(0, (int) Setting::get('app_download_count', 0));
                 $forceUpdate = filter_var(Setting::get('app_force_update', '0'), FILTER_VALIDATE_BOOLEAN);
@@ -57,7 +57,7 @@ class MobileAppController extends Controller
             // Gracefully fall back to defaults if database is not yet initialized.
         }
 
-        $safeVersion = preg_replace('/[^A-Za-z0-9._-]/', '', $versionName) ?: '1.1.0';
+        $safeVersion = preg_replace('/[^A-Za-z0-9._-]/', '', $versionName) ?: '1.2.0';
 
         return [
             'available' => $available,

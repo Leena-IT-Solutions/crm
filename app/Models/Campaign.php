@@ -13,6 +13,8 @@ class Campaign extends Model
     protected $fillable = [
         'name',
         'channel',
+        'delivery_mode',
+        'sender_scope',
         'template_id',
         'audience_filters',
         'frequency',
@@ -22,6 +24,7 @@ class Campaign extends Model
         'end_at',
         'last_run_at',
         'next_run_at',
+        'pending_phone_batch_at',
         'runs_count',
         'is_active',
         'created_by',
@@ -36,6 +39,7 @@ class Campaign extends Model
             'end_at' => 'date',
             'last_run_at' => 'datetime',
             'next_run_at' => 'datetime',
+            'pending_phone_batch_at' => 'datetime',
             'runs_count' => 'integer',
             'is_active' => 'boolean',
         ];
@@ -109,6 +113,20 @@ class Campaign extends Model
 
         if (! empty($filters['assigned_to'])) {
             $query->where('assigned_to', (int) $filters['assigned_to']);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Build the audience query scoped to a specific user executing the campaign from their phone.
+     */
+    public function buildPhoneAudienceForUser(User $user): Builder
+    {
+        $query = self::buildAudienceQuery($this->audience_filters ?? []);
+
+        if ($this->sender_scope === 'assigned_only' || ! $user->canViewAllClients()) {
+            $query->where('assigned_to', $user->id);
         }
 
         return $query;

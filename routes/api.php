@@ -78,10 +78,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/clients/{client}/send-message', [MessagingController::class, 'sendToClient']);
     Route::get('/message-logs', [MessagingController::class, 'logs']);
 
-    // Automated Campaigns
+    // Automated Campaigns (Cloud API + User's Phone SIM / Personal WhatsApp)
     Route::get('/campaigns', [CampaignController::class, 'index']);
     Route::post('/campaigns', [CampaignController::class, 'store']);
+    Route::put('/campaigns/{campaign}', [CampaignController::class, 'update']);
     Route::post('/campaigns/{campaign}/run-now', [CampaignController::class, 'runNow']);
+    Route::get('/campaigns/{campaign}/phone-queue', [CampaignController::class, 'phoneQueue']);
+    Route::post('/campaigns/{campaign}/log-phone-dispatch', [CampaignController::class, 'logPhoneDispatch']);
     Route::delete('/campaigns/{campaign}', [CampaignController::class, 'destroy']);
 
     // Reports & Notifications
