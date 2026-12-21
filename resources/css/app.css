@@ -98,3 +98,63 @@ dialog::backdrop {
     border-block-end: 3px solid rgb(99 102 241);
     border-radius: 9999px;
 }
+
+/* Copy button & live status bubble (modern-web-guidance: copy-button) */
+.copy-control {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.copy-button {
+    min-inline-size: 24px;
+    min-block-size: 24px;
+}
+
+.copy-button .copy-icon-done {
+    display: none;
+}
+
+.copy-button[data-copied] .copy-icon-default {
+    display: none;
+}
+
+.copy-button[data-copied] .copy-icon-done {
+    display: inline-block;
+}
+
+.copy-tip {
+    position: absolute;
+    inset-block-end: calc(100% + 0.375rem);
+    inset-inline-end: 0;
+    padding: 0.25rem 0.6rem;
+    border-radius: 0.5rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    background: rgb(15 23 42);
+    color: rgb(248 250 252);
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.copy-button[data-copied] + .copy-tip {
+    opacity: 1;
+    transform: translateY(0);
+    background: rgb(5 150 105);
+}
+
+.copy-button[data-failed] + .copy-tip {
+    opacity: 1;
+    transform: translateY(0);
+    background: rgb(225 29 72);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .copy-tip {
+        transform: none;
+        transition: opacity 0.15s linear;
+    }
+}

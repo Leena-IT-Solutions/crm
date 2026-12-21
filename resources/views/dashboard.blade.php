@@ -51,6 +51,8 @@
         ->orderByDesc('communicated_at')
         ->limit(6)
         ->get();
+
+    $appRelease = \App\Http\Controllers\MobileAppController::releaseInfo();
 @endphp
 
 <x-app-layout>
@@ -69,6 +71,13 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('app.download') }}"
+                   class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-600/25 transition">
+                    <svg class="h-4 w-4 shrink-0" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                    <span>Download App (APK)</span>
+                </a>
                 <a href="{{ route('clients.index') }}" wire:navigate
                    class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-indigo-600/25">
                     <span>+ Manage Clients</span>
@@ -116,6 +125,71 @@
                 <div class="mt-1 text-xs text-gray-500">Cumulative value</div>
             </div>
         </div>
+
+        <!-- CRM Mobile App Download Banner Card -->
+        <article class="rounded-3xl bg-gradient-to-r from-emerald-500/10 via-indigo-500/5 to-white dark:from-emerald-500/15 dark:via-gray-900 dark:to-gray-900 border border-emerald-500/30 dark:border-emerald-500/25 p-5 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+            <header class="flex items-start gap-4">
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/25">
+                    <svg class="h-6 w-6" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="text-base font-bold text-gray-900 dark:text-white">
+                            Download {{ config('app.name', 'CRM') }} Mobile App (Android APK)
+                        </h3>
+                        <span class="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                            v{{ $appRelease['version_name'] }} • {{ $appRelease['size_formatted'] }}
+                        </span>
+                    </div>
+                    <p class="mt-1 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                        Install the Android app on your phone for 1-tap client calling, instant 0–9 response rating, pre-filled WhatsApp/SMS outreach, and follow-up alerts.
+                        <span class="hidden sm:inline text-gray-400">Share link:</span>
+                        <code id="dashboard-apk-url" class="font-mono text-[11px] text-indigo-600 dark:text-indigo-400">{{ $appRelease['download_url'] }}</code>
+                    </p>
+                </div>
+            </header>
+
+            <footer class="flex flex-wrap items-center gap-2.5 shrink-0">
+                <a href="{{ $appRelease['download_url'] }}"
+                   download="{{ $appRelease['download_filename'] }}"
+                   class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-600/25 transition">
+                    <svg class="h-4 w-4 shrink-0" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                    <span>Download APK</span>
+                </a>
+
+                <span class="copy-control">
+                    <button type="button"
+                            command="--copy"
+                            commandfor="dashboard-apk-url"
+                            class="copy-button inline-flex items-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 px-3.5 py-2.5 text-xs font-semibold text-gray-700 dark:text-gray-200 transition">
+                        <svg class="copy-icon-default h-4 w-4 text-gray-500" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
+                        <svg class="copy-icon-done h-4 w-4 text-emerald-500" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
+                        <span>Copy Link</span>
+                    </button>
+                    <span class="copy-tip" role="status"></span>
+                </span>
+
+                <a href="{{ $appRelease['portal_url'] }}"
+                   class="inline-flex items-center gap-1 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 px-3.5 py-2.5 text-xs font-semibold text-gray-700 dark:text-gray-200 transition">
+                    <span>App Portal</span>
+                </a>
+
+                @if($user->isAdmin())
+                    <a href="{{ route('settings.index', ['tab' => 'mobile_app']) }}" wire:navigate
+                       class="inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                        <span>Manage Release</span>
+                    </a>
+                @endif
+            </footer>
+        </article>
 
         <!-- Pipeline Funnel & Category Breakdown -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">

@@ -80,3 +80,101 @@ document.addEventListener('livewire:init', () => {
         });
     }
 });
+
+// Accessible Copy Button with Invoker Commands + progressive fallback (modern-web-guidance: copy-button)
+const copyTimers = new WeakMap();
+let lastCopyAnnouncement = '';
+
+function legacyClipboardCopy(text) {
+    const previousFocus = document.activeElement;
+    const field = Object.assign(document.createElement('textarea'), { value: text });
+    field.setAttribute('readonly', '');
+    field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+    document.body.append(field);
+    field.select();
+    try {
+        return document.execCommand('copy');
+    } finally {
+        field.remove();
+        previousFocus?.focus({ preventScroll: true });
+    }
+}
+
+function reportCopyResult(button, ok) {
+    const tip = button.nextElementSibling;
+    clearTimeout(copyTimers.get(button));
+    button.removeAttribute('data-copied');
+    button.removeAttribute('data-failed');
+
+    let message = ok ? 'Copied' : 'Copy failed';
+    if (message === lastCopyAnnouncement) {
+        message += '\u00A0';
+    }
+    lastCopyAnnouncement = message;
+
+    if (tip) {
+        tip.textContent = '';
+    }
+    void button.offsetWidth;
+    button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+    if (tip) {
+        requestAnimationFrame(() => {
+            tip.textContent = message;
+        });
+    }
+
+    copyTimers.set(
+        button,
+        setTimeout(() => {
+            button.removeAttribute('data-copied');
+            button.removeAttribute('data-failed');
+            if (tip) {
+                tip.textContent = '';
+            }
+        }, 2000)
+    );
+}
+
+async function copyTargetText(button, target) {
+    const text = target.matches('input, textarea') ? target.value : target.innerText.trim();
+    if (!text) {
+        return;
+    }
+
+    try {
+        await navigator.clipboard.writeText(text);
+        reportCopyResult(button, true);
+    } catch {
+        if (legacyClipboardCopy(text)) {
+            reportCopyResult(button, true);
+        } else {
+            reportCopyResult(button, false);
+        }
+    }
+}
+
+if ('CommandEvent' in window) {
+    document.addEventListener(
+        'command',
+        (event) => {
+            if (event.command && event.command.startsWith('--copy')) {
+                copyTargetText(event.source, event.target);
+            }
+        },
+        true
+    );
+} else {
+    document.addEventListener('click', (event) => {
+        if (event.defaultPrevented) {
+            return;
+        }
+        const button = event.target.closest('button[command^="--copy"]');
+        if (!button) {
+            return;
+        }
+        const target = document.getElementById(button.getAttribute('commandfor'));
+        if (target) {
+            copyTargetText(button, target);
+        }
+    });
+}

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ClientCsvController;
+use App\Http\Controllers\MobileAppController;
 use App\Livewire\Campaigns\Index as CampaignsIndex;
 use App\Livewire\Clients\Index as ClientsIndex;
 use App\Livewire\Clients\Show as ClientsShow;
@@ -19,6 +20,10 @@ Route::get('/', function () {
         ? redirect()->route('dashboard')
         : redirect()->route('login');
 });
+
+// Public Mobile App Download & Web Portal App Page
+Route::get('/app', [MobileAppController::class, 'portal'])->name('app.portal');
+Route::get('/download-app', [MobileAppController::class, 'download'])->name('app.download');
 
 Route::get('/keep-alive', function () {
     return response()->json([

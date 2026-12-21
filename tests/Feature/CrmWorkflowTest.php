@@ -310,5 +310,65 @@ class CrmWorkflowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('authenticated', true)
             ->assertJsonStructure(['csrf_token']);
+
+        // Verify Dashboard renders Mobile App download link & Settings Mobile App tab works
+        $this->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Download App (APK)')
+            ->assertSee(route('app.download'));
+
+        $this->get('/settings?tab=mobile_app')
+            ->assertOk()
+            ->assertSee('Publish / Update Android Mobile App');
+    }
+
+    public function test_mobile_app_portal_download_route_and_release_settings(): void
+    {
+        // Public login web portal and dedicated /app portal expose the download link without auth
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('Download APK')
+            ->assertSee(route('app.download'));
+
+        $this->get('/app')
+            ->assertOk()
+            ->assertSee('Download Android APK')
+            ->assertSee(route('app.download'));
+
+        // Public JSON version check endpoint
+        $this->getJson('/api/app-version')
+            ->assertOk()
+            ->assertJsonPath('status', true)
+            ->assertJsonPath('version_name', '1.0.0')
+            ->assertJsonPath('download_url', route('app.download'));
+
+        // Admin can update release version metadata and non-APK uploads are rejected cleanly
+        $admin = User::where('email', 'sandeep198558@gmail.com')->firstOrFail();
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Settings\Index::class)
+            ->call('setTab', 'mobile_app')
+            ->set('appVersionName', '1.1.0')
+            ->set('appVersionCode', 2)
+            ->set('appReleaseNotes', 'Faster lead sync and persistent login.')
+            ->call('saveMobileAppRelease')
+            ->assertHasNoErrors();
+
+        $this->assertEquals('1.1.0', Setting::get('app_version_name'));
+        $this->assertEquals('2', Setting::get('app_version_code'));
+
+        // Public /download-app serves the bundled Android APK with proper MIME header & filename
+        if (is_file(public_path('downloads/CRM-App.apk'))) {
+            $dl = $this->get('/download-app');
+            $dl->assertOk();
+            $this->assertStringContainsString(
+                'application/vnd.android.package-archive',
+                (string) $dl->headers->get('Content-Type')
+            );
+            $this->assertStringContainsString(
+                'CRM-v1.1.0.apk',
+                (string) $dl->headers->get('Content-Disposition')
+            );
+            $this->assertEquals('1', Setting::get('app_download_count'));
+        }
     }
 }

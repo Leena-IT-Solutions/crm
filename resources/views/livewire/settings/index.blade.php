@@ -28,8 +28,8 @@
             </div>
         @endif
 
-        <div class="border-b border-gray-200 dark:border-gray-800">
-            <div role="tablist" aria-label="Settings sections" class="flex items-center gap-6">
+        <div class="border-b border-gray-200 dark:border-gray-800 overflow-x-auto">
+            <div role="tablist" aria-label="Settings sections" class="flex items-center gap-6 min-w-max">
                 <button type="button" role="tab" aria-selected="{{ $tab === 'users' ? 'true' : 'false' }}" wire:click="setTab('users')"
                         class="pb-3 text-sm font-semibold {{ $tab === 'users' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-500' : 'text-gray-500 dark:text-gray-400' }}">
                     Users &amp; Roles ({{ $users->count() }})
@@ -38,6 +38,10 @@
                     <button type="button" role="tab" aria-selected="{{ $tab === 'providers' ? 'true' : 'false' }}" wire:click="setTab('providers')"
                             class="pb-3 text-sm font-semibold {{ $tab === 'providers' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-500' : 'text-gray-500 dark:text-gray-400' }}">
                         SMS, WhatsApp &amp; Facebook Lead Ads
+                    </button>
+                    <button type="button" role="tab" aria-selected="{{ $tab === 'mobile_app' ? 'true' : 'false' }}" wire:click="setTab('mobile_app')"
+                            class="pb-3 text-sm font-semibold {{ $tab === 'mobile_app' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-500' : 'text-gray-500 dark:text-gray-400' }}">
+                        Mobile App (Android APK)
                     </button>
                 @endif
             </div>
@@ -92,7 +96,7 @@
                     </table>
                 </div>
             </div>
-        @else
+        @elseif($tab === 'providers')
             <form wire:submit="saveProviders" aria-label="Messaging and Facebook Lead Ads configuration" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <!-- Meta Facebook Lead Ads & External Website Lead Intake Card -->
                 <div class="lg:col-span-2 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-5">
@@ -376,6 +380,124 @@
                     </div>
                 </div>
             </form>
+        @elseif($tab === 'mobile_app')
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Current APK Status Card -->
+                <article class="rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-4">
+                    <header class="flex items-center justify-between gap-2 border-b border-gray-200 dark:border-gray-800 pb-3">
+                        <h3 class="text-base font-bold text-gray-900 dark:text-white">Live APK Status</h3>
+                        <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold {{ $appRelease['available'] ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400' }}">
+                            {{ $appRelease['available'] ? 'Ready to Download' : 'APK Missing' }}
+                        </span>
+                    </header>
+
+                    <dl class="space-y-3 text-xs">
+                        <div class="flex items-center justify-between">
+                            <dt class="text-gray-500">Current Version</dt>
+                            <dd class="font-mono font-bold text-gray-900 dark:text-white">v{{ $appRelease['version_name'] }} (Build {{ $appRelease['version_code'] }})</dd>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <dt class="text-gray-500">Package Size</dt>
+                            <dd class="font-mono font-semibold text-gray-800 dark:text-gray-200">{{ $appRelease['size_formatted'] }}</dd>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <dt class="text-gray-500">Total Downloads</dt>
+                            <dd class="font-mono font-bold text-indigo-600 dark:text-indigo-400">{{ number_format($appRelease['download_count']) }}</dd>
+                        </div>
+                        @if($appRelease['updated_at'])
+                            <div class="flex items-center justify-between">
+                                <dt class="text-gray-500">Last Updated</dt>
+                                <dd class="text-gray-700 dark:text-gray-300">{{ $appRelease['updated_at'] }}</dd>
+                            </div>
+                        @endif
+                    </dl>
+
+                    <div class="rounded-2xl bg-gray-50 dark:bg-gray-800/60 p-3 border border-gray-200/60 dark:border-gray-700/60 space-y-2">
+                        <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400">Public Download URL</span>
+                        <code id="settings-apk-url" class="block break-all font-mono text-[11px] text-indigo-600 dark:text-indigo-400">{{ $appRelease['download_url'] }}</code>
+                    </div>
+
+                    <footer class="flex flex-wrap items-center gap-2 pt-2">
+                        @if($appRelease['available'])
+                            <a href="{{ $appRelease['download_url'] }}"
+                               class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white shadow-sm">
+                                <span>⬇ Download APK</span>
+                            </a>
+                        @endif
+                        <a href="{{ $appRelease['portal_url'] }}" target="_blank" rel="noopener"
+                           class="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 px-3.5 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800">
+                            <span>Open Public Portal ↗</span>
+                        </a>
+                        <span class="copy-control">
+                            <button type="button"
+                                    command="--copy"
+                                    commandfor="settings-apk-url"
+                                    class="copy-button inline-flex items-center gap-1 rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800">
+                                <svg class="copy-icon-default h-3.5 w-3.5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                </svg>
+                                <svg class="copy-icon-done h-3.5 w-3.5 text-emerald-500" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                </svg>
+                                <span>Copy URL</span>
+                            </button>
+                            <span class="copy-tip" role="status"></span>
+                        </span>
+                    </footer>
+                </article>
+
+                <!-- Release Metadata & APK Upload Form -->
+                <form wire:submit="saveMobileAppRelease" aria-label="Android APK release configuration" class="lg:col-span-2 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-4">
+                    <div class="border-b border-gray-200 dark:border-gray-800 pb-3">
+                        <h3 class="text-base font-bold text-gray-900 dark:text-white">Publish / Update Android Mobile App (.apk)</h3>
+                        <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                            Update version metadata or upload a new release APK to replace <code>public/downloads/CRM-App.apk</code> across the Dashboard &amp; Web Portal.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <x-input-label for="appVersionName" value="Version Name *" />
+                            <x-text-input wire:model="appVersionName" id="appVersionName" name="app_version_name" type="text" class="mt-1 block w-full font-mono text-sm" placeholder="1.0.0" required />
+                            <x-input-error :messages="$errors->get('appVersionName')" class="mt-1" />
+                        </div>
+
+                        <div>
+                            <x-input-label for="appVersionCode" value="Build / Version Code *" />
+                            <x-text-input wire:model="appVersionCode" id="appVersionCode" name="app_version_code" type="number" min="1" class="mt-1 block w-full font-mono text-sm" required />
+                            <x-input-error :messages="$errors->get('appVersionCode')" class="mt-1" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <x-input-label for="appReleaseNotes" value="Release Notes / Highlights" />
+                        <textarea wire:model="appReleaseNotes" id="appReleaseNotes" name="app_release_notes" rows="3"
+                                  class="mt-1 block w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:ring-indigo-500"
+                                  placeholder="What changed in this version?"></textarea>
+                        <x-input-error :messages="$errors->get('appReleaseNotes')" class="mt-1" />
+                    </div>
+
+                    <div>
+                        <x-input-label for="apkUpload" value="Upload New Release APK (Optional — replaces current APK)" />
+                        <input wire:model="apkUpload" id="apkUpload" name="apk_upload" type="file" accept=".apk,application/vnd.android.package-archive"
+                               class="mt-1 block w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3.5 py-2.5 text-xs text-gray-700 dark:text-gray-200 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-indigo-500" />
+                        <div wire:loading wire:target="apkUpload" class="mt-1.5 text-xs font-medium text-indigo-500">
+                            Uploading APK package to server…
+                        </div>
+                        <x-input-error :messages="$errors->get('apkUpload')" class="mt-1" />
+                    </div>
+
+                    <div class="pt-2 flex justify-end">
+                        <button type="submit"
+                                wire:loading.attr="disabled"
+                                wire:target="apkUpload,saveMobileAppRelease"
+                                class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-6 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-600/25 disabled:opacity-50">
+                            <span wire:loading.remove wire:target="saveMobileAppRelease">Save Mobile App Release</span>
+                            <span wire:loading wire:target="saveMobileAppRelease">Publishing Release…</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
         @endif
     </div>
 

@@ -2,19 +2,24 @@
 
 namespace App\Livewire\Settings;
 
+use App\Http\Controllers\MobileAppController;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\FacebookLeadSyncService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
 class Index extends Component
 {
-    public string $tab = 'users'; // users | providers
+    use WithFileUploads;
+
+    public string $tab = 'users'; // users | providers | mobile_app
 
     // Staff Modal
     public bool $showUserModal = false;
@@ -55,14 +60,21 @@ class Index extends Component
     public ?array $fbSyncResult = null;
     public ?array $fbExchangeResult = null;
 
+    // Mobile App (Android APK) Release Settings
+    public string $appVersionName = '1.0.0';
+    public int $appVersionCode = 1;
+    public string $appReleaseNotes = '';
+    public $apkUpload = null;
+
     public function mount(): void
     {
         if (! Auth::user()->canViewAllClients()) {
             abort(403);
         }
 
-        if (request()->query('tab') === 'providers' && Auth::user()->isAdmin()) {
-            $this->tab = 'providers';
+        $requestedTab = (string) request()->query('tab', '');
+        if (in_array($requestedTab, ['providers', 'mobile_app'], true) && Auth::user()->isAdmin()) {
+            $this->tab = $requestedTab;
         }
 
         $this->smsProvider = (string) Setting::get('sms_provider', 'log');
@@ -84,11 +96,19 @@ class Index extends Component
 
         $this->facebookAppId = (string) Setting::get('facebook_app_id', '1522114082545120');
         $this->facebookAppSecret = (string) Setting::get('facebook_app_secret', '');
+
+        $release = MobileAppController::releaseInfo();
+        $this->appVersionName = $release['version_name'];
+        $this->appVersionCode = $release['version_code'];
+        $this->appReleaseNotes = $release['release_notes'];
     }
 
     public function setTab(string $tab): void
     {
-        if (in_array($tab, ['users', 'providers'], true)) {
+        if (in_array($tab, ['users', 'providers', 'mobile_app'], true)) {
+            if (in_array($tab, ['providers', 'mobile_app'], true) && ! Auth::user()->isAdmin()) {
+                return;
+            }
             $this->tab = $tab;
         }
     }
@@ -242,6 +262,42 @@ class Index extends Component
         }
     }
 
+    public function saveMobileAppRelease(): void
+    {
+        if (! Auth::user()->isAdmin()) {
+            abort(403);
+        }
+
+        $this->validate([
+            'appVersionName' => ['required', 'string', 'max:30'],
+            'appVersionCode' => ['required', 'integer', 'min:1'],
+            'appReleaseNotes' => ['nullable', 'string', 'max:1000'],
+            'apkUpload' => ['nullable', 'file', 'max:153600'],
+        ]);
+
+        if ($this->apkUpload) {
+            $ext = strtolower((string) $this->apkUpload->getClientOriginalExtension());
+            if ($ext !== 'apk') {
+                $this->addError('apkUpload', 'Please select a valid Android .apk package file.');
+
+                return;
+            }
+
+            $targetDir = public_path(MobileAppController::APK_DIRECTORY);
+            File::ensureDirectoryExists($targetDir);
+            $targetPath = $targetDir . '/' . MobileAppController::APK_FILENAME;
+            File::copy($this->apkUpload->getRealPath(), $targetPath);
+            @chmod($targetPath, 0644);
+            $this->apkUpload = null;
+        }
+
+        Setting::set('app_version_name', trim($this->appVersionName), 'mobile_app');
+        Setting::set('app_version_code', (string) $this->appVersionCode, 'mobile_app');
+        Setting::set('app_release_notes', trim($this->appReleaseNotes), 'mobile_app');
+
+        session()->flash('status_banner', 'Mobile App release details & APK settings saved successfully.');
+    }
+
     public function render(FacebookLeadSyncService $fbService)
     {
         return view('livewire.settings.index', [
@@ -250,6 +306,7 @@ class Index extends Component
             'fbLastSyncAt' => Setting::get('facebook_last_sync_at'),
             'fbSavedPageName' => Setting::get('facebook_page_name'),
             'fbSavedPageId' => Setting::get('facebook_page_id'),
+            'appRelease' => MobileAppController::releaseInfo(),
         ]);
     }
 }

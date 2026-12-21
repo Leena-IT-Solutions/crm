@@ -11,9 +11,11 @@ use App\Http\Controllers\Api\MasterController;
 use App\Http\Controllers\Api\MessagingController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\WhatsAppWebhookController;
+use App\Http\Controllers\MobileAppController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login']);
+Route::get('/app-version', [MobileAppController::class, 'apiVersion']);
 
 // Public Meta WhatsApp Cloud API Webhook
 Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify']);
