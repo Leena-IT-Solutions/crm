@@ -109,7 +109,15 @@ class TurfOnboardingBridgeService
                 ?? $msg['button']['payload']
                 ?? ''
             ));
-            if (str_starts_with($id, 'lang_') || str_starts_with($id, 'surf_') || str_starts_with($id, 'hrs_') || str_starts_with($id, 'cmd_') || $id === 'use_suggested_name') {
+            if (
+                str_starts_with($id, 'lang_')
+                || str_starts_with($id, 'surf_')
+                || str_starts_with($id, 'hrs_')
+                || str_starts_with($id, 'cmd_')
+                || str_starts_with($id, 'edit_')
+                || str_starts_with($id, 'pick_turf_')
+                || in_array($id, ['use_suggested_name', 'keep_current_name'], true)
+            ) {
                 return true;
             }
         }
@@ -122,7 +130,7 @@ class TurfOnboardingBridgeService
             ?? ''
         )));
 
-        foreach (['turf', 'onboard', 'box cricket', 'register turf', 'list turf', 'start in english', 'हिन्दी में शुरू', 'मराठीत सुरू', 'choose language', 'टर्फ', 'बॉक्स क्रिकेट', 'ટર્ફ'] as $kw) {
+        foreach (['turf', 'onboard', 'update turf', 'edit turf', 'manage turf', 'box cricket', 'register turf', 'list turf', 'start in english', 'हिन्दी में शुरू', 'मराठीत सुरू', 'choose language', 'टर्फ', 'बॉक्स क्रिकेट', 'ટર્ફ'] as $kw) {
             if ($text !== '' && str_contains($text, $kw)) {
                 return true;
             }
