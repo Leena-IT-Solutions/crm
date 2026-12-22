@@ -19,10 +19,19 @@ class FollowUpReminderNotification extends Notification
 
     public function toArray(object $notifiable): array
     {
+        $clientName = $this->followUp->client?->name ?: "Client #{$this->followUp->client_id}";
+        $dueText = $this->followUp->due_at
+            ? $this->followUp->due_at->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M, h:i A')
+            : 'Now';
+        $ch = strtoupper((string) $this->followUp->channel);
+
         return [
+            'type' => 'follow_up_reminder',
+            'title' => "⏰ Follow-up Due: {$clientName}",
+            'body' => "{$ch} • {$this->followUp->purpose} (Due {$dueText})",
             'follow_up_id' => $this->followUp->id,
             'client_id' => $this->followUp->client_id,
-            'client_name' => $this->followUp->client?->name,
+            'client_name' => $clientName,
             'mobile' => $this->followUp->client?->mobile,
             'channel' => $this->followUp->channel,
             'purpose' => $this->followUp->purpose,

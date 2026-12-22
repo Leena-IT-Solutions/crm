@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\FollowUp;
+use App\Models\User;
+use App\Notifications\CrmAlertNotification;
 use App\Services\ClientScoringService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -98,6 +100,18 @@ class FollowUpController extends Controller
             'status' => 'pending',
             'remarks' => $validated['remarks'] ?? null,
         ]);
+
+        if ($followUp->user_id && (int) $followUp->user_id !== (int) $user->id) {
+            $targetAssignee = User::where('id', $followUp->user_id)->where('is_active', true)->first();
+            $targetAssignee?->notify(CrmAlertNotification::followUpAssigned(
+                $client,
+                $followUp->id,
+                $followUp->channel,
+                $followUp->purpose,
+                $followUp->due_at->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M, h:i A'),
+                $user->name
+            ));
+        }
 
         return response()->json([
             'status' => true,

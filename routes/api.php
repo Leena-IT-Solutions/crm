@@ -91,4 +91,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/reports', [ReportController::class, 'overview']);
     Route::get('/notifications', [ReportController::class, 'notifications']);
     Route::post('/notifications/mark-read', [ReportController::class, 'markNotificationsRead']);
+    Route::post('/notifications/{notificationId}/read', [ReportController::class, 'markNotificationRead']);
+    Route::delete('/notifications/clear-read', [ReportController::class, 'clearReadNotifications']);
 });

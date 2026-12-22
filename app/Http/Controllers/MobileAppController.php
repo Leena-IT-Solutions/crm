@@ -39,16 +39,16 @@ class MobileAppController extends Controller
         $available = is_file($apkPath) && is_readable($apkPath);
         $sizeBytes = $available ? (int) filesize($apkPath) : 0;
 
-        $versionName = '1.2.1';
-        $versionCode = 4;
-        $releaseNotes = 'Vivo & Android 14/15 universal installer compatibility fix (v1+v2+v3 signed release), Dual-mode Campaigns (Phone SIM & WhatsApp Rapid Queue + Cloud API), and in-app auto-updater.';
+        $versionName = '1.3.0';
+        $versionCode = 5;
+        $releaseNotes = 'Mobile push & background notifications for New Leads, WhatsApp Replies, Lead Assignments, Follow-ups & Campaigns, plus full Notification Center and tap deep-linking.';
         $downloadCount = 0;
         $forceUpdate = false;
 
         try {
             if (Schema::hasTable('settings')) {
-                $versionName = (string) (Setting::get('app_version_name', '1.2.1') ?: '1.2.1');
-                $versionCode = max(1, (int) Setting::get('app_version_code', 4));
+                $versionName = (string) (Setting::get('app_version_name', '1.3.0') ?: '1.3.0');
+                $versionCode = max(1, (int) Setting::get('app_version_code', 5));
                 $releaseNotes = (string) (Setting::get('app_release_notes', $releaseNotes) ?: $releaseNotes);
                 $downloadCount = max(0, (int) Setting::get('app_download_count', 0));
                 $forceUpdate = filter_var(Setting::get('app_force_update', '0'), FILTER_VALIDATE_BOOLEAN);
@@ -57,7 +57,7 @@ class MobileAppController extends Controller
             // Gracefully fall back to defaults if database is not yet initialized.
         }
 
-        $safeVersion = preg_replace('/[^A-Za-z0-9._-]/', '', $versionName) ?: '1.2.1';
+        $safeVersion = preg_replace('/[^A-Za-z0-9._-]/', '', $versionName) ?: '1.3.0';
 
         return [
             'available' => $available,

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\ClientStatus;
+use App\Models\User;
+use App\Notifications\CrmAlertNotification;
 use App\Services\ClientScoringService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -216,6 +218,11 @@ class ClientController extends Controller
             app(ClientScoringService::class)->recalculate($client);
         }
 
+        if ($client->assigned_to && (int) $client->assigned_to !== (int) $user->id) {
+            $assignee = User::where('id', $client->assigned_to)->where('is_active', true)->first();
+            $assignee?->notify(CrmAlertNotification::leadAssigned($client, $user->name));
+        }
+
         return response()->json([
             'status' => true,
             'message' => 'Client created successfully.',
@@ -286,6 +293,7 @@ class ClientController extends Controller
         ]);
 
         $oldStatusId = $client->status_id;
+        $oldAssigneeId = $client->assigned_to;
         $user = $request->user();
 
         if (! $user->canViewAllClients()) {
@@ -330,6 +338,13 @@ class ClientController extends Controller
 
         if (class_exists(ClientScoringService::class)) {
             app(ClientScoringService::class)->recalculate($client);
+        }
+
+        if ($client->assigned_to &&
+            (int) $client->assigned_to !== (int) $oldAssigneeId &&
+            (int) $client->assigned_to !== (int) $user->id) {
+            $newAssignee = User::where('id', $client->assigned_to)->where('is_active', true)->first();
+            $newAssignee?->notify(CrmAlertNotification::leadAssigned($client, $user->name));
         }
 
         return response()->json([

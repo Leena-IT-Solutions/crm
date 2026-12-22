@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\MessageLog;
 use App\Models\Setting;
+use App\Models\User;
+use App\Notifications\CrmAlertNotification;
 use App\Services\ClientScoringService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -86,6 +88,14 @@ class WhatsAppWebhookController extends Controller
                             'communicated_at' => now(),
                         ]);
                         $scoring->recalculate($client);
+
+                        $targets = $client->assigned_to
+                            ? User::where('id', $client->assigned_to)->where('is_active', true)->get()
+                            : User::whereIn('role', ['admin', 'manager'])->where('is_active', true)->get();
+
+                        foreach ($targets as $targetUser) {
+                            $targetUser->notify(CrmAlertNotification::whatsappReply($client, (string) $text));
+                        }
                     }
                 }
             }

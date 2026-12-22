@@ -339,8 +339,8 @@ class CrmWorkflowTest extends TestCase
         $this->getJson('/api/app-version')
             ->assertOk()
             ->assertJsonPath('status', true)
-            ->assertJsonPath('version_name', '1.2.1')
-            ->assertJsonPath('version_code', 4)
+            ->assertJsonPath('version_name', '1.3.0')
+            ->assertJsonPath('version_code', 5)
             ->assertJsonPath('force_update', false)
             ->assertJsonPath('download_url', route('app.download'));
 
@@ -349,21 +349,21 @@ class CrmWorkflowTest extends TestCase
         Livewire::actingAs($admin)
             ->test(\App\Livewire\Settings\Index::class)
             ->call('setTab', 'mobile_app')
-            ->set('appVersionName', '1.3.0')
-            ->set('appVersionCode', 4)
+            ->set('appVersionName', '1.4.0')
+            ->set('appVersionCode', 6)
             ->set('appForceUpdate', true)
             ->set('appReleaseNotes', 'Faster lead sync and in-app auto-update.')
             ->call('saveMobileAppRelease')
             ->assertHasNoErrors();
 
-        $this->assertEquals('1.3.0', Setting::get('app_version_name'));
-        $this->assertEquals('4', Setting::get('app_version_code'));
+        $this->assertEquals('1.4.0', Setting::get('app_version_name'));
+        $this->assertEquals('6', Setting::get('app_version_code'));
         $this->assertEquals('1', Setting::get('app_force_update'));
 
         $this->getJson('/api/app-version')
             ->assertOk()
-            ->assertJsonPath('version_name', '1.3.0')
-            ->assertJsonPath('version_code', 4)
+            ->assertJsonPath('version_name', '1.4.0')
+            ->assertJsonPath('version_code', 6)
             ->assertJsonPath('force_update', true);
 
         // Public /download-app serves the bundled Android APK with proper MIME header & filename
@@ -375,7 +375,7 @@ class CrmWorkflowTest extends TestCase
                 (string) $dl->headers->get('Content-Type')
             );
             $this->assertStringContainsString(
-                'CRM-v1.3.0.apk',
+                'CRM-v1.4.0.apk',
                 (string) $dl->headers->get('Content-Disposition')
             );
             $this->assertEquals('1', Setting::get('app_download_count'));
@@ -492,5 +492,83 @@ class CrmWorkflowTest extends TestCase
             'client_id' => $client2->id,
             'status' => 'sent',
         ]);
+    }
+
+    public function test_mobile_notifications_for_new_leads_assignments_replies_and_read_controls(): void
+    {
+        $admin = User::where('email', 'sandeep198558@gmail.com')->firstOrFail();
+        $exec = User::create([
+            'name' => 'Alert Exec',
+            'email' => 'alert_exec@crm.local',
+            'mobile' => '9111199999',
+            'password' => 'password',
+            'role' => 'executive',
+            'is_active' => true,
+        ]);
+
+        // 1. External lead intake triggers new_lead notification to Admin
+        $intakeKey = Setting::get('crm_intake_api_key', 'lits_crm_intake_2026');
+        $this->postJson('/api/webhooks/lead-intake', [
+            'name' => 'Rohan Arena Owner',
+            'mobile' => '9833445566',
+            'company' => 'Rohan Box Cricket',
+            'city' => 'Thane',
+            'source' => 'TurfBooking Website',
+        ], ['X-CRM-Webhook-Key' => $intakeKey])->assertCreated();
+
+        $this->assertGreaterThanOrEqual(1, $admin->unreadNotifications()->count());
+
+        // 2. Admin assigns a client & follow-up to Executive -> Executive receives lead_assigned & follow_up_assigned
+        Sanctum::actingAs($admin);
+        $clientRes = $this->postJson('/api/clients', [
+            'name' => 'Assigned Sports Club',
+            'mobile' => '9833445577',
+            'assigned_to' => $exec->id,
+        ])->assertCreated();
+        $assignedClientId = $clientRes->json('client.id');
+
+        $this->postJson("/api/clients/{$assignedClientId}/follow-ups", [
+            'due_at' => now()->addHour()->format('Y-m-d H:i:s'),
+            'channel' => 'call',
+            'purpose' => 'Demo call with club manager',
+            'user_id' => $exec->id,
+        ])->assertCreated();
+
+        // 3. Inbound WhatsApp reply from assigned client triggers whatsapp_reply notification to Executive
+        $this->postJson('/api/webhooks/whatsapp', [
+            'entry' => [[
+                'changes' => [[
+                    'value' => [
+                        'messages' => [[
+                            'from' => '919833445577',
+                            'text' => ['body' => 'Please share pricing PDF!'],
+                        ]],
+                    ],
+                ]],
+            ]],
+        ])->assertOk();
+
+        // 4. Executive fetches structured notifications, marks one read, marks all read, and clears read
+        Sanctum::actingAs($exec);
+        $notifRes = $this->getJson('/api/notifications');
+        $notifRes->assertOk()
+            ->assertJsonPath('unread_count', 3)
+            ->assertJsonCount(3, 'notifications');
+
+        $firstNotifId = $notifRes->json('notifications.0.id');
+        $this->postJson("/api/notifications/{$firstNotifId}/read")
+            ->assertOk()
+            ->assertJsonPath('unread_count', 2);
+
+        $this->postJson('/api/notifications/mark-read')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 0);
+
+        $this->deleteJson('/api/notifications/clear-read')
+            ->assertOk();
+
+        $this->getJson('/api/notifications')
+            ->assertOk()
+            ->assertJsonCount(0, 'notifications');
     }
 }

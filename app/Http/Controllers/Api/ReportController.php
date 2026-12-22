@@ -105,10 +105,44 @@ class ReportController extends Controller
 
     public function notifications(Request $request): JsonResponse
     {
+        $user = $request->user();
+        $limit = min(100, max(10, $request->integer('limit', 50)));
+
+        $items = $user->notifications()
+            ->limit($limit)
+            ->get()
+            ->map(function ($n) {
+                $data = is_array($n->data) ? $n->data : [];
+
+                return [
+                    'id' => $n->id,
+                    'type' => $data['type'] ?? 'follow_up_reminder',
+                    'title' => $data['title'] ?? ($data['client_name'] ?? 'CRM Notification'),
+                    'body' => $data['body'] ?? ($data['purpose'] ?? ''),
+                    'data' => $data,
+                    'read_at' => $n->read_at?->toIso8601String(),
+                    'is_unread' => $n->read_at === null,
+                    'created_at' => $n->created_at?->toIso8601String(),
+                ];
+            });
+
+        return response()->json([
+            'status' => true,
+            'unread_count' => $user->unreadNotifications()->count(),
+            'notifications' => $items,
+        ]);
+    }
+
+    public function markNotificationRead(Request $request, string $notificationId): JsonResponse
+    {
+        $notification = $request->user()->notifications()->where('id', $notificationId)->first();
+        if ($notification && $notification->read_at === null) {
+            $notification->markAsRead();
+        }
+
         return response()->json([
             'status' => true,
             'unread_count' => $request->user()->unreadNotifications()->count(),
-            'notifications' => $request->user()->notifications()->limit(30)->get(),
         ]);
     }
 
@@ -118,7 +152,19 @@ class ReportController extends Controller
 
         return response()->json([
             'status' => true,
+            'unread_count' => 0,
             'message' => 'All notifications marked as read.',
+        ]);
+    }
+
+    public function clearReadNotifications(Request $request): JsonResponse
+    {
+        $request->user()->readNotifications()->delete();
+
+        return response()->json([
+            'status' => true,
+            'unread_count' => $request->user()->unreadNotifications()->count(),
+            'message' => 'Cleared read notifications.',
         ]);
     }
 }

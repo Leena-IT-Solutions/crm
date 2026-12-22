@@ -9,6 +9,7 @@ use App\Models\ClientStatus;
 use App\Models\FollowUp;
 use App\Models\Setting;
 use App\Models\User;
+use App\Notifications\CrmAlertNotification;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -638,6 +639,7 @@ class FacebookLeadSyncService
             ->orderBy('id')
             ->value('id');
 
+        $isBrandNewLead = false;
         $client = Client::findByAnyPhone($mobile);
 
         if ($client) {
@@ -658,6 +660,7 @@ class FacebookLeadSyncService
             }
             $client->save();
         } else {
+            $isBrandNewLead = true;
             $client = Client::create([
                 'name' => $name,
                 'company' => $company,
@@ -712,6 +715,21 @@ class FacebookLeadSyncService
         }
 
         $this->scoring->recalculate($client);
+
+        if ($isBrandNewLead) {
+            $recipients = User::where('is_active', true)
+                ->where(function ($q) use ($client) {
+                    $q->whereIn('role', ['admin', 'manager']);
+                    if ($client->assigned_to) {
+                        $q->orWhere('id', $client->assigned_to);
+                    }
+                })
+                ->get();
+
+            foreach ($recipients as $recipient) {
+                $recipient->notify(CrmAlertNotification::newLead($client, $sourceName));
+            }
+        }
 
         return $client;
     }

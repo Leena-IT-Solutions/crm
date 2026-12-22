@@ -7,6 +7,7 @@ use App\Models\ClientCategory;
 use App\Models\ClientSource;
 use App\Models\ClientStatus;
 use App\Models\User;
+use App\Notifications\CrmAlertNotification;
 use App\Services\ClientScoringService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
@@ -307,6 +308,7 @@ class Index extends Component
         if ($this->editingClientId) {
             $client = Client::visibleTo($user)->findOrFail($this->editingClientId);
             $oldStatusId = $client->status_id;
+            $oldAssigneeId = $client->assigned_to;
 
             if ($status?->segment_type === 'converted' && ! $client->converted_at) {
                 $data['converted_at'] = now();
@@ -314,6 +316,13 @@ class Index extends Component
 
             $client->update($data);
             $client->syncCategoriesWithPrimary($this->formCategoryIds, $this->formPrimaryCategoryId);
+
+            if ($client->assigned_to &&
+                (int) $client->assigned_to !== (int) $oldAssigneeId &&
+                (int) $client->assigned_to !== (int) $user->id) {
+                User::where('id', $client->assigned_to)->where('is_active', true)->first()
+                    ?->notify(CrmAlertNotification::leadAssigned($client, $user->name));
+            }
 
             if ((int) $oldStatusId !== (int) $this->formStatusId && Schema::hasTable('client_status_histories')) {
                 $client->statusHistories()->create([
@@ -332,6 +341,11 @@ class Index extends Component
             }
             $client = Client::create($data);
             $client->syncCategoriesWithPrimary($this->formCategoryIds, $this->formPrimaryCategoryId);
+
+            if ($client->assigned_to && (int) $client->assigned_to !== (int) $user->id) {
+                User::where('id', $client->assigned_to)->where('is_active', true)->first()
+                    ?->notify(CrmAlertNotification::leadAssigned($client, $user->name));
+            }
 
             if ($this->formStatusId && Schema::hasTable('client_status_histories')) {
                 $client->statusHistories()->create([

@@ -61,8 +61,8 @@ class Index extends Component
     public ?array $fbExchangeResult = null;
 
     // Mobile App (Android APK) Release Settings
-    public string $appVersionName = '1.2.1';
-    public int $appVersionCode = 4;
+    public string $appVersionName = '1.3.0';
+    public int $appVersionCode = 5;
     public bool $appForceUpdate = false;
     public string $appReleaseNotes = '';
     public $apkUpload = null;
