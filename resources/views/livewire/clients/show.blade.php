@@ -42,6 +42,11 @@
                             class="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3.5 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
                         <span>✉ Send SMS / WA</span>
                     </button>
+                    <button type="button" wire:click="startWhatsAppTurfOnboarding" wire:loading.attr="disabled"
+                            class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600/15 border border-emerald-500/40 px-3.5 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25">
+                        <span wire:loading.remove wire:target="startWhatsAppTurfOnboarding">🏟️ Start WA Turf Bot</span>
+                        <span wire:loading wire:target="startWhatsAppTurfOnboarding">Sending Bot…</span>
+                    </button>
                     <button type="button" wire:click="openCommModal('call')"
                             class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm">
                         <span>+ Log Interaction</span>

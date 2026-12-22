@@ -9,6 +9,8 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\CrmAlertNotification;
 use App\Services\ClientScoringService;
+use App\Services\FacebookLeadSyncService;
+use App\Services\TurfOnboardingBridgeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -37,8 +39,12 @@ class WhatsAppWebhookController extends Controller
     /**
      * Handle Meta WhatsApp status receipts & inbound client replies (POST).
      */
-    public function handle(Request $request, ClientScoringService $scoring): JsonResponse
-    {
+    public function handle(
+        Request $request,
+        ClientScoringService $scoring,
+        TurfOnboardingBridgeService $turfBridge,
+        FacebookLeadSyncService $leadSync
+    ): JsonResponse {
         $payload = $request->all();
         Log::info('CRM WhatsApp Webhook Event', ['payload' => $payload]);
 
@@ -46,6 +52,16 @@ class WhatsAppWebhookController extends Controller
         foreach ($entries as $entry) {
             foreach ((array) ($entry['changes'] ?? []) as $change) {
                 $value = (array) ($change['value'] ?? []);
+
+                // Map contacts profile names by wa_id
+                $profileNames = [];
+                foreach ((array) ($value['contacts'] ?? []) as $contact) {
+                    $waId = (string) ($contact['wa_id'] ?? '');
+                    $pName = trim((string) ($contact['profile']['name'] ?? ''));
+                    if ($waId !== '' && $pName !== '') {
+                        $profileNames[$waId] = $pName;
+                    }
+                }
 
                 // 1. Update delivery/read statuses
                 foreach ((array) ($value['statuses'] ?? []) as $statusItem) {
@@ -65,25 +81,40 @@ class WhatsAppWebhookController extends Controller
                     }
                 }
 
-                // 2. Log inbound WhatsApp replies into Client Communications
+                // 2. Log inbound WhatsApp replies into Client Communications & forward Turf Onboarding replies
                 foreach ((array) ($value['messages'] ?? []) as $msg) {
-                    $from = $msg['from'] ?? null;
-                    $text = $msg['text']['body']
-                        ?? $msg['button']['text']
-                        ?? $msg['interactive']['button_reply']['title']
-                        ?? '[Media / Interactive WhatsApp Reply]';
-
-                    if (! $from) {
+                    $from = (string) ($msg['from'] ?? '');
+                    if ($from === '') {
                         continue;
                     }
 
+                    $profileName = $profileNames[$from] ?? null;
+                    $type = strtolower((string) ($msg['type'] ?? 'text'));
+                    $text = $msg['text']['body']
+                        ?? $msg['button']['text']
+                        ?? $msg['interactive']['button_reply']['title']
+                        ?? $msg['interactive']['list_reply']['title']
+                        ?? ($type === 'location'
+                            ? sprintf('[Shared Location Pin: %s, %s]', $msg['location']['latitude'] ?? '', $msg['location']['longitude'] ?? '')
+                            : ($type === 'image' ? '[Sent Turf Photo via WhatsApp]' : '[Media / Interactive WhatsApp Reply]'));
+
                     $client = Client::findByAnyPhone($from);
-                    if ($client) {
+
+                    // If an unknown Turf Owner texts our WhatsApp directly to onboard their turf, capture them in CRM first!
+                    if (! $client && $turfBridge->shouldRouteToTurfOnboarding($msg, null)) {
+                        $client = $leadSync->ingestLead([
+                            'name' => $profileName ?: 'WhatsApp Turf Owner',
+                            'mobile' => $from,
+                            'source' => 'TurfBooking Platform — WhatsApp Direct',
+                            'category' => 'Turf Booking',
+                            'notes' => "Initiated WhatsApp Turf Onboarding directly: {$text}",
+                        ]);
+                    } elseif ($client) {
                         $client->communications()->create([
                             'user_id' => $client->assigned_to,
                             'channel' => 'whatsapp',
                             'direction' => 'inbound',
-                            'summary' => $text,
+                            'summary' => (string) $text,
                             'outcome' => 'replied',
                             'communicated_at' => now(),
                         ]);
@@ -96,6 +127,11 @@ class WhatsAppWebhookController extends Controller
                         foreach ($targets as $targetUser) {
                             $targetUser->notify(CrmAlertNotification::whatsappReply($client, (string) $text));
                         }
+                    }
+
+                    // Bridge to TurfBooking's Multi-Language WhatsApp Onboarding Bot
+                    if ($turfBridge->shouldRouteToTurfOnboarding($msg, $client)) {
+                        $turfBridge->forwardInboundMessage($msg, $profileName ?: $client?->name);
                     }
                 }
             }

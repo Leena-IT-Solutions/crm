@@ -52,6 +52,9 @@ class Index extends Component
     public string $facebookLeadsDefaultCategory = 'Turf Booking';
     public string $facebookLeadFormId = '';
     public string $crmIntakeApiKey = 'lits_crm_intake_2026';
+    public string $turfPlatformUrl = 'https://turf.infoleena.com';
+    public bool $whatsappAutoOnboardTurfLeads = true;
+    public string $whatsappOnboardingTemplate = '';
 
     // Permanent Page Token Exchange Helpers
     public string $facebookAppId = '';
@@ -103,6 +106,9 @@ class Index extends Component
         $this->facebookLeadsDefaultCategory = (string) Setting::get('facebook_leads_default_category', 'Turf Booking');
         $this->facebookLeadFormId = (string) Setting::get('facebook_lead_form_id', '1119013791009976');
         $this->crmIntakeApiKey = (string) Setting::get('crm_intake_api_key', 'lits_crm_intake_2026');
+        $this->turfPlatformUrl = (string) Setting::get('turf_platform_url', 'https://turf.infoleena.com');
+        $this->whatsappAutoOnboardTurfLeads = (string) Setting::get('whatsapp_auto_onboard_turf_leads', '1') === '1';
+        $this->whatsappOnboardingTemplate = (string) Setting::get('whatsapp_onboarding_template', '');
 
         $this->facebookAppId = (string) Setting::get('facebook_app_id', '1522114082545120');
         $this->facebookAppSecret = (string) Setting::get('facebook_app_secret', '');
@@ -264,6 +270,9 @@ class Index extends Component
         Setting::set('facebook_leads_default_category', trim($this->facebookLeadsDefaultCategory) ?: 'Turf Booking', 'facebook');
         Setting::set('facebook_lead_form_id', trim($this->facebookLeadFormId), 'facebook');
         Setting::set('crm_intake_api_key', trim($this->crmIntakeApiKey) ?: 'lits_crm_intake_2026', 'facebook');
+        Setting::set('turf_platform_url', rtrim(trim($this->turfPlatformUrl) ?: 'https://turf.infoleena.com', '/'), 'facebook');
+        Setting::set('whatsapp_auto_onboard_turf_leads', $this->whatsappAutoOnboardTurfLeads ? '1' : '0', 'whatsapp');
+        Setting::set('whatsapp_onboarding_template', trim($this->whatsappOnboardingTemplate), 'whatsapp');
 
         if (trim($this->facebookAppId) !== '') {
             Setting::set('facebook_app_id', trim($this->facebookAppId), 'facebook');

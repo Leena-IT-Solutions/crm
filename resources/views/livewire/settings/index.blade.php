@@ -284,6 +284,25 @@
                                 Website Intake Endpoint: <code class="text-indigo-400">{{ url('/api/webhooks/lead-intake') }}</code>
                             </p>
                         </div>
+
+                        <div>
+                            <x-input-label for="turfPlatformUrl" value="TurfBooking Platform URL (Multi-Language WhatsApp Onboarding Bot)" />
+                            <x-text-input wire:model="turfPlatformUrl" id="turfPlatformUrl" name="turf_platform_url" type="url" autocorrect="off" autocapitalize="none" spellcheck="false" class="mt-1 block w-full font-mono text-sm" placeholder="https://turf.infoleena.com" />
+                        </div>
+
+                        <div>
+                            <x-input-label for="whatsappOnboardingTemplate" value="Approved Meta WhatsApp Onboarding Template (Optional — For Cold Leads)" />
+                            <x-text-input wire:model="whatsappOnboardingTemplate" id="whatsappOnboardingTemplate" name="whatsapp_onboarding_template" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" class="mt-1 block w-full font-mono text-sm" placeholder="e.g. turf_partner_welcome" />
+                        </div>
+
+                        <div class="md:col-span-2 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3.5">
+                            <div class="flex items-start gap-2.5">
+                                <input type="checkbox" wire:model="whatsappAutoOnboardTurfLeads" id="whatsappAutoOnboardTurfLeads" name="whatsapp_auto_onboard_turf_leads" class="mt-0.5 rounded text-emerald-600" />
+                                <label for="whatsappAutoOnboardTurfLeads" class="text-xs text-gray-700 dark:text-gray-200 cursor-pointer leading-relaxed">
+                                    <strong>Auto-Start Multi-Language WhatsApp Turf Onboarding Bot</strong> as soon as a new Facebook Lead Ad or Website inquiry arrives under <em>Turf Booking</em> (guides the owner in English, हिन्दी, मराठी, ગુજરાતી, Hinglish, Tamil, Telugu, Kannada &amp; auto-creates their Turf &amp; 30-day Free Trial account).
+                                </label>
+                            </div>
+                        </div>
                     </div>
 
                     @if(!empty($fbRecentLogs))

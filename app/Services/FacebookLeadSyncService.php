@@ -729,6 +729,18 @@ class FacebookLeadSyncService
             foreach ($recipients as $recipient) {
                 $recipient->notify(CrmAlertNotification::newLead($client, $sourceName));
             }
+
+            // Automatically trigger Multi-Language WhatsApp Turf Onboarding Bot for new Turf Booking leads
+            $isFromTurfPlatform = str_contains(strtolower($sourceName), 'turfbooking platform');
+            $autoOnboardEnabled = (string) Setting::get('whatsapp_auto_onboard_turf_leads', '1') === '1';
+
+            if (! $isFromTurfPlatform && strcasecmp($categoryName, 'Turf Booking') === 0 && $autoOnboardEnabled) {
+                try {
+                    app(TurfOnboardingBridgeService::class)->triggerInvite($client, null, true);
+                } catch (\Throwable $e) {
+                    Log::warning('Auto WhatsApp Turf Onboarding invite skipped: '.$e->getMessage());
+                }
+            }
         }
 
         return $client;

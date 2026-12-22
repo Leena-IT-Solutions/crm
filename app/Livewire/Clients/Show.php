@@ -10,6 +10,7 @@ use App\Models\FollowUp;
 use App\Models\MessageTemplate;
 use App\Services\ClientScoringService;
 use App\Services\MessagingService;
+use App\Services\TurfOnboardingBridgeService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Attributes\Layout;
@@ -293,6 +294,18 @@ class Show extends Component
         }
 
         $this->showMessageModal = false;
+        $this->client->refresh();
+    }
+
+    public function startWhatsAppTurfOnboarding(TurfOnboardingBridgeService $bridge): void
+    {
+        $res = $bridge->triggerInvite($this->client, null, true);
+        session()->flash(
+            'status_banner',
+            ! empty($res['ok'])
+                ? '🏟️ '.$res['message']
+                : '⚠ '.$res['message']
+        );
         $this->client->refresh();
     }
 
