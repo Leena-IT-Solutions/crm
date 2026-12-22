@@ -122,7 +122,7 @@ class TurfOnboardingBridgeService
             ?? ''
         )));
 
-        foreach (['turf', 'onboard', 'box cricket', 'register turf', 'list turf', 'टर्फ', 'बॉक्स क्रिकेट', 'ટર્ફ'] as $kw) {
+        foreach (['turf', 'onboard', 'box cricket', 'register turf', 'list turf', 'start in english', 'हिन्दी में शुरू', 'मराठीत सुरू', 'choose language', 'टर्फ', 'बॉक्स क्रिकेट', 'ટર્ફ'] as $kw) {
             if ($text !== '' && str_contains($text, $kw)) {
                 return true;
             }
@@ -134,7 +134,7 @@ class TurfOnboardingBridgeService
     /**
      * Forward an inbound WhatsApp message payload to TurfBooking's Multi-Language Onboarding Bot.
      */
-    public function forwardInboundMessage(array $msg, ?string $profileName = null): bool
+    public function forwardInboundMessage(array $msg, ?string $profileName = null, bool $onlyIfActiveOrTrigger = false): bool
     {
         $endpoint = $this->platformBaseUrl().'/api/webhooks/whatsapp-onboarding';
         if ($profileName && empty($msg['profile_name'])) {
@@ -146,6 +146,7 @@ class TurfOnboardingBridgeService
                 'X-CRM-Webhook-Key' => $this->bridgeKey(),
                 'Accept' => 'application/json',
             ])->timeout(15)->post($endpoint, array_merge($this->whatsappCredentialsPayload(), [
+                'only_if_active_or_trigger' => $onlyIfActiveOrTrigger,
                 'payload' => $msg,
             ]));
 

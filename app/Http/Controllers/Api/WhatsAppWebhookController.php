@@ -136,10 +136,10 @@ class WhatsAppWebhookController extends Controller
                         }
                     }
 
-                    // Bridge to TurfBooking's Multi-Language WhatsApp Onboarding Bot
-                    if ($turfBridge->shouldRouteToTurfOnboarding($msg, $client)) {
-                        $turfBridge->forwardInboundMessage($msg, $profileName ?: $client?->name);
-                    }
+                    // Bridge to TurfBooking's Multi-Language WhatsApp Onboarding Bot:
+                    // Always forward so active sessions initiated directly on turf.infoleena.com also receive replies!
+                    $isKnownTurfLead = $turfBridge->shouldRouteToTurfOnboarding($msg, $client);
+                    $turfBridge->forwardInboundMessage($msg, $profileName ?: $client?->name, ! $isKnownTurfLead);
                 }
             }
         }
