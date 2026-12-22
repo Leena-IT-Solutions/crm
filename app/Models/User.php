@@ -61,4 +61,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Communication::class, 'user_id');
     }
+
+    public function deviceTokens(): HasMany
+    {
+        return $this->hasMany(DeviceToken::class, 'user_id');
+    }
 }

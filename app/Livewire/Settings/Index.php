@@ -3,12 +3,15 @@
 namespace App\Livewire\Settings;
 
 use App\Http\Controllers\MobileAppController;
+use App\Models\DeviceToken;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\FacebookLeadSyncService;
+use App\Services\FcmPushService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -61,11 +64,17 @@ class Index extends Component
     public ?array $fbExchangeResult = null;
 
     // Mobile App (Android APK) Release Settings
-    public string $appVersionName = '1.3.0';
-    public int $appVersionCode = 5;
+    public string $appVersionName = '1.4.0';
+    public int $appVersionCode = 6;
     public bool $appForceUpdate = false;
     public string $appReleaseNotes = '';
     public $apkUpload = null;
+
+    // Firebase Cloud Messaging (FCM HTTP v1) Settings
+    public $fcmJsonUpload = null;
+    public string $fcmServiceAccountJson = '';
+    public ?array $fcmDiagnostics = null;
+    public ?array $fcmTestResult = null;
 
     public function mount(): void
     {
@@ -301,8 +310,113 @@ class Index extends Component
         session()->flash('status_banner', 'Mobile App release details & APK settings saved successfully.');
     }
 
-    public function render(FacebookLeadSyncService $fbService)
+    public function saveFcmCredentials(FcmPushService $fcmService): void
     {
+        if (! Auth::user()->isAdmin()) {
+            abort(403);
+        }
+
+        $this->validate([
+            'fcmJsonUpload' => ['nullable', 'file', 'max:2048'],
+            'fcmServiceAccountJson' => ['nullable', 'string', 'max:65000'],
+        ]);
+
+        $rawJson = '';
+        if ($this->fcmJsonUpload) {
+            $rawJson = trim((string) file_get_contents($this->fcmJsonUpload->getRealPath()));
+        } elseif (trim($this->fcmServiceAccountJson) !== '') {
+            $rawJson = trim($this->fcmServiceAccountJson);
+        }
+
+        if ($rawJson === '') {
+            $this->addError('fcmServiceAccountJson', 'Please upload a Firebase Service Account .json file or paste its JSON contents.');
+
+            return;
+        }
+
+        $parsed = json_decode($rawJson, true);
+        if (! is_array($parsed)
+            || empty($parsed['project_id'])
+            || empty($parsed['client_email'])
+            || empty($parsed['private_key'])
+            || ! str_contains((string) $parsed['private_key'], 'PRIVATE KEY')) {
+            $this->addError('fcmServiceAccountJson', 'Invalid Service Account JSON. Make sure it contains project_id, client_email, and private_key.');
+
+            return;
+        }
+
+        Setting::set('fcm_service_account_json', $rawJson, 'fcm');
+
+        try {
+            $localPath = storage_path('app/firebase-service-account.json');
+            File::ensureDirectoryExists(dirname($localPath));
+            File::put($localPath, $rawJson);
+            @chmod($localPath, 0600);
+        } catch (\Throwable) {
+            // DB setting remains authoritative even if storage write is skipped
+        }
+
+        $this->fcmJsonUpload = null;
+        $this->fcmServiceAccountJson = '';
+        $this->fcmDiagnostics = $fcmService->diagnose();
+
+        session()->flash('status_banner', "Firebase Cloud Messaging (FCM) connected to project '{$parsed['project_id']}'!");
+    }
+
+    public function verifyFcmConnection(FcmPushService $fcmService): void
+    {
+        if (! Auth::user()->isAdmin()) {
+            abort(403);
+        }
+
+        $this->fcmDiagnostics = $fcmService->diagnose();
+    }
+
+    public function sendFcmTestBroadcast(FcmPushService $fcmService): void
+    {
+        if (! Auth::user()->isAdmin()) {
+            abort(403);
+        }
+
+        if (! Schema::hasTable('device_tokens')) {
+            $this->fcmTestResult = [
+                'ok' => false,
+                'message' => 'Device tokens table is not migrated yet. Click Pull & Update on Dashboard first.',
+            ];
+
+            return;
+        }
+
+        $tokens = DeviceToken::pluck('device_token')->unique()->values()->all();
+        if (empty($tokens)) {
+            $this->fcmTestResult = [
+                'ok' => false,
+                'message' => 'No mobile phones have registered an FCM token yet. Install & sign in to CRM v1.4.0+ on your phone first.',
+            ];
+
+            return;
+        }
+
+        $result = $fcmService->sendToTokens(
+            tokens: $tokens,
+            title: '🔔 CRM Live FCM Push Verified!',
+            body: '1-second Google Firebase Cloud Messaging push is active on your CRM phone — even when locked!',
+            data: ['type' => 'test_alert']
+        );
+
+        $this->fcmTestResult = [
+            'ok' => $result['sent'] > 0,
+            'message' => $result['sent'] > 0
+                ? "Instant FCM push delivered to {$result['sent']} registered device(s)!"
+                : ('FCM send failed: ' . implode('; ', $result['errors'])),
+        ];
+    }
+
+    public function render(FacebookLeadSyncService $fbService, FcmPushService $fcmService)
+    {
+        $fcmCreds = $fcmService->getCredentials();
+        $fcmDevicesCount = Schema::hasTable('device_tokens') ? DeviceToken::count() : 0;
+
         return view('livewire.settings.index', [
             'users' => User::withCount('assignedClients')->orderBy('name')->get(),
             'fbRecentLogs' => $fbService->getRecentLogs(),
@@ -310,6 +424,10 @@ class Index extends Component
             'fbSavedPageName' => Setting::get('facebook_page_name'),
             'fbSavedPageId' => Setting::get('facebook_page_id'),
             'appRelease' => MobileAppController::releaseInfo(),
+            'fcmConfigured' => $fcmCreds !== null,
+            'fcmProjectId' => $fcmCreds['project_id'] ?? null,
+            'fcmClientEmail' => $fcmCreds['client_email'] ?? null,
+            'fcmDevicesCount' => $fcmDevicesCount,
         ]);
     }
 }

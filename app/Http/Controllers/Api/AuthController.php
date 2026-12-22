@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\DeviceToken;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -48,6 +50,19 @@ class AuthController extends Controller
         $tokenName = $request->input('device_name', 'flutter-crm-app');
         $token = $user->createToken($tokenName)->plainTextToken;
 
+        $fcmToken = trim((string) $request->input('fcm_token', ''));
+        if ($fcmToken !== '' && Schema::hasTable('device_tokens')) {
+            DeviceToken::updateOrCreate(
+                ['device_token' => $fcmToken],
+                [
+                    'user_id' => $user->id,
+                    'device_type' => (string) $request->input('device_type', 'android'),
+                    'device_name' => $tokenName,
+                    'last_used_at' => now(),
+                ]
+            );
+        }
+
         return response()->json([
             'status' => true,
             'message' => 'Login successful',
@@ -66,6 +81,13 @@ class AuthController extends Controller
      */
     public function logout(Request $request): JsonResponse
     {
+        $fcmToken = trim((string) $request->input('fcm_token', ''));
+        if ($fcmToken !== '' && $request->user() && Schema::hasTable('device_tokens')) {
+            DeviceToken::where('user_id', $request->user()->id)
+                ->where('device_token', $fcmToken)
+                ->delete();
+        }
+
         $request->user()?->currentAccessToken()?->delete();
 
         return response()->json([

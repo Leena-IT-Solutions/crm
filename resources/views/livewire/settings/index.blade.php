@@ -505,6 +505,118 @@
                         </button>
                     </div>
                 </form>
+
+                <!-- Firebase Cloud Messaging (FCM HTTP v1 — Instant Push Notifications) -->
+                <article class="lg:col-span-3 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-5">
+                    <header class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-4">
+                        <div>
+                            <h3 id="fcm-settings-heading" class="text-base font-bold text-gray-900 dark:text-white">
+                                Firebase Cloud Messaging (FCM HTTP v1 — 1-Second Instant Push)
+                            </h3>
+                            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                                Delivers instant lock-screen push alerts (New Leads, WhatsApp Replies, Assignments, Follow-ups &amp; Phone Campaigns) via Google Play Services even when the app is closed. Credentials are stored encrypted/private in your database and never committed to GitHub.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="rounded-full px-3 py-1 text-[11px] font-bold {{ $fcmConfigured ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400' }}">
+                                {{ $fcmConfigured ? '● FCM Connected' : '○ Service Account Needed' }}
+                            </span>
+                            <span class="rounded-full bg-indigo-500/15 px-3 py-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                                {{ number_format($fcmDevicesCount) }} Registered Phone(s)
+                            </span>
+                        </div>
+                    </header>
+
+                    @if($fcmConfigured)
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60 p-4 text-xs">
+                            <div>
+                                <span class="block text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Firebase Project ID</span>
+                                <code class="font-mono font-bold text-gray-900 dark:text-white">{{ $fcmProjectId }}</code>
+                            </div>
+                            <div>
+                                <span class="block text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Service Account Email</span>
+                                <code class="break-all font-mono text-[11px] text-gray-800 dark:text-gray-200">{{ $fcmClientEmail }}</code>
+                            </div>
+                        </div>
+                    @endif
+
+                    @if($fcmDiagnostics)
+                        <div role="status" aria-live="polite"
+                             class="rounded-2xl p-3.5 text-xs font-medium border {{ !empty($fcmDiagnostics['ok']) ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300' : 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300' }}">
+                            {{ !empty($fcmDiagnostics['ok']) ? '✓ ' : '✕ ' }}{{ $fcmDiagnostics['message'] ?? '' }}
+                        </div>
+                    @endif
+
+                    @if($fcmTestResult)
+                        <div role="status" aria-live="polite"
+                             class="rounded-2xl p-3.5 text-xs font-medium border {{ !empty($fcmTestResult['ok']) ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-800 text-indigo-800 dark:text-indigo-300' : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300' }}">
+                            {{ !empty($fcmTestResult['ok']) ? '🔔 ' : '⚠ ' }}{{ $fcmTestResult['message'] ?? '' }}
+                        </div>
+                    @endif
+
+                    <form wire:submit="saveFcmCredentials" aria-labelledby="fcm-settings-heading" class="space-y-4">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <div>
+                                <x-input-label for="fcmJsonUpload" value="Upload Firebase Service Account (.json)" />
+                                <input wire:model="fcmJsonUpload"
+                                       id="fcmJsonUpload"
+                                       name="fcm_json_upload"
+                                       type="file"
+                                       accept=".json,application/json"
+                                       class="mt-1 block w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3.5 py-2.5 text-xs text-gray-700 dark:text-gray-200 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-indigo-500" />
+                                <p class="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+                                    Select <code>leena-it-solutions-50777-firebase-adminsdk-*.json</code> from Firebase Console → Project Settings → Service Accounts.
+                                </p>
+                                <div wire:loading wire:target="fcmJsonUpload" class="mt-1 text-xs font-medium text-indigo-500">
+                                    Reading JSON key file…
+                                </div>
+                                <x-input-error :messages="$errors->get('fcmJsonUpload')" class="mt-1" />
+                            </div>
+
+                            <div>
+                                <x-input-label for="fcmServiceAccountJson" value="Or Paste Service Account JSON Contents" />
+                                <textarea wire:model="fcmServiceAccountJson"
+                                          id="fcmServiceAccountJson"
+                                          name="fcm_service_account_json"
+                                          rows="3"
+                                          spellcheck="false"
+                                          autocorrect="off"
+                                          autocapitalize="none"
+                                          class="mt-1 block w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 font-mono text-xs text-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:ring-indigo-500"
+                                          placeholder='{"type":"service_account","project_id":"leena-it-solutions-50777", ...}'></textarea>
+                                <x-input-error :messages="$errors->get('fcmServiceAccountJson')" class="mt-1" />
+                            </div>
+                        </div>
+
+                        <footer class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button"
+                                        wire:click="verifyFcmConnection"
+                                        wire:loading.attr="disabled"
+                                        class="rounded-xl border border-gray-300 dark:border-gray-700 px-4 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50">
+                                    <span wire:loading.remove wire:target="verifyFcmConnection">Verify Google OAuth2 Token</span>
+                                    <span wire:loading wire:target="verifyFcmConnection">Verifying…</span>
+                                </button>
+
+                                <button type="button"
+                                        wire:click="sendFcmTestBroadcast"
+                                        wire:loading.attr="disabled"
+                                        class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white shadow-sm disabled:opacity-50">
+                                    <span wire:loading.remove wire:target="sendFcmTestBroadcast">🔔 Send Test FCM Push to Phones</span>
+                                    <span wire:loading wire:target="sendFcmTestBroadcast">Sending FCM Push…</span>
+                                </button>
+                            </div>
+
+                            <button type="submit"
+                                    wire:loading.attr="disabled"
+                                    wire:target="fcmJsonUpload,saveFcmCredentials"
+                                    class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-6 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-600/25 disabled:opacity-50">
+                                <span wire:loading.remove wire:target="saveFcmCredentials">{{ $fcmConfigured ? 'Update FCM Service Account' : 'Save & Connect FCM' }}</span>
+                                <span wire:loading wire:target="saveFcmCredentials">Connecting FCM…</span>
+                            </button>
+                        </footer>
+                    </form>
+                </article>
             </div>
         @endif
     </div>

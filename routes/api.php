@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\CampaignController;
 use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\CommunicationController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\DeviceTokenController;
 use App\Http\Controllers\Api\FacebookLeadWebhookController;
 use App\Http\Controllers\Api\FollowUpController;
 use App\Http\Controllers\Api\MasterController;
@@ -87,10 +88,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns/{campaign}/log-phone-dispatch', [CampaignController::class, 'logPhoneDispatch']);
     Route::delete('/campaigns/{campaign}', [CampaignController::class, 'destroy']);
 
-    // Reports & Notifications
+    // Reports, Notifications & Firebase Cloud Messaging (FCM) Device Tokens
     Route::get('/reports', [ReportController::class, 'overview']);
     Route::get('/notifications', [ReportController::class, 'notifications']);
     Route::post('/notifications/mark-read', [ReportController::class, 'markNotificationsRead']);
     Route::post('/notifications/{notificationId}/read', [ReportController::class, 'markNotificationRead']);
     Route::delete('/notifications/clear-read', [ReportController::class, 'clearReadNotifications']);
+    Route::post('/device-token', [DeviceTokenController::class, 'store']);
+    Route::delete('/device-token', [DeviceTokenController::class, 'destroy']);
+    Route::post('/notifications/test-push', [DeviceTokenController::class, 'sendTestPush']);
 });

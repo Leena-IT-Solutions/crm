@@ -6,6 +6,7 @@ use App\Models\Campaign;
 use App\Models\Client;
 use App\Models\ClientCategory;
 use App\Models\ClientStatus;
+use App\Models\DeviceToken;
 use App\Models\FollowUp;
 use App\Models\MessageTemplate;
 use App\Models\Setting;
@@ -13,6 +14,7 @@ use App\Models\User;
 use Database\Seeders\CrmMasterSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -339,8 +341,8 @@ class CrmWorkflowTest extends TestCase
         $this->getJson('/api/app-version')
             ->assertOk()
             ->assertJsonPath('status', true)
-            ->assertJsonPath('version_name', '1.3.0')
-            ->assertJsonPath('version_code', 5)
+            ->assertJsonPath('version_name', '1.4.0')
+            ->assertJsonPath('version_code', 6)
             ->assertJsonPath('force_update', false)
             ->assertJsonPath('download_url', route('app.download'));
 
@@ -349,21 +351,21 @@ class CrmWorkflowTest extends TestCase
         Livewire::actingAs($admin)
             ->test(\App\Livewire\Settings\Index::class)
             ->call('setTab', 'mobile_app')
-            ->set('appVersionName', '1.4.0')
-            ->set('appVersionCode', 6)
+            ->set('appVersionName', '1.5.0')
+            ->set('appVersionCode', 7)
             ->set('appForceUpdate', true)
             ->set('appReleaseNotes', 'Faster lead sync and in-app auto-update.')
             ->call('saveMobileAppRelease')
             ->assertHasNoErrors();
 
-        $this->assertEquals('1.4.0', Setting::get('app_version_name'));
-        $this->assertEquals('6', Setting::get('app_version_code'));
+        $this->assertEquals('1.5.0', Setting::get('app_version_name'));
+        $this->assertEquals('7', Setting::get('app_version_code'));
         $this->assertEquals('1', Setting::get('app_force_update'));
 
         $this->getJson('/api/app-version')
             ->assertOk()
-            ->assertJsonPath('version_name', '1.4.0')
-            ->assertJsonPath('version_code', 6)
+            ->assertJsonPath('version_name', '1.5.0')
+            ->assertJsonPath('version_code', 7)
             ->assertJsonPath('force_update', true);
 
         // Public /download-app serves the bundled Android APK with proper MIME header & filename
@@ -375,7 +377,7 @@ class CrmWorkflowTest extends TestCase
                 (string) $dl->headers->get('Content-Type')
             );
             $this->assertStringContainsString(
-                'CRM-v1.4.0.apk',
+                'CRM-v1.5.0.apk',
                 (string) $dl->headers->get('Content-Disposition')
             );
             $this->assertEquals('1', Setting::get('app_download_count'));
@@ -570,5 +572,102 @@ class CrmWorkflowTest extends TestCase
         $this->getJson('/api/notifications')
             ->assertOk()
             ->assertJsonCount(0, 'notifications');
+    }
+
+    public function test_fcm_device_token_registration_and_http_v1_push_dispatch_with_stale_token_pruning(): void
+    {
+        // Generate an ephemeral RSA key pair in memory for RS256 JWT signing verification
+        $pkey = openssl_pkey_new([
+            'private_key_bits' => 2048,
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+        ]);
+        $privateKeyPem = '';
+        openssl_pkey_export($pkey, $privateKeyPem);
+
+        Setting::set('fcm_service_account_json', (string) json_encode([
+            'type' => 'service_account',
+            'project_id' => 'test-crm-fcm-project',
+            'client_email' => 'firebase-adminsdk@test-crm-fcm-project.iam.gserviceaccount.com',
+            'private_key' => $privateKeyPem,
+        ]), 'fcm');
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.fake_fcm_oauth_access_token',
+                'expires_in' => 3600,
+                'token_type' => 'Bearer',
+            ], 200),
+            'https://fcm.googleapis.com/v1/projects/test-crm-fcm-project/messages:send' => function ($request) {
+                $token = $request['message']['token'] ?? '';
+                if ($token === 'stale_uninstalled_fcm_token_1234567890') {
+                    return Http::response([
+                        'error' => [
+                            'code' => 404,
+                            'message' => 'Requested entity was not found.',
+                            'status' => 'NOT_FOUND',
+                            'details' => [['errorCode' => 'UNREGISTERED']],
+                        ],
+                    ], 404);
+                }
+
+                return Http::response(['name' => 'projects/test-crm-fcm-project/messages/0:12345'], 200);
+            },
+        ]);
+
+        // 1. Login registers fcm_token automatically
+        $loginRes = $this->postJson('/api/login', [
+            'login' => 'sandeep198558@gmail.com',
+            'password' => 'password',
+            'device_name' => 'Vivo CRM Phone',
+            'fcm_token' => 'live_vivo_fcm_token_abcdefghijklmnopqrstuvwxyz',
+            'device_type' => 'android',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('device_tokens', [
+            'device_token' => 'live_vivo_fcm_token_abcdefghijklmnopqrstuvwxyz',
+            'device_type' => 'android',
+        ]);
+
+        $admin = User::where('email', 'sandeep198558@gmail.com')->firstOrFail();
+        Sanctum::actingAs($admin);
+
+        // 2. Register a second (stale) token via POST /api/device-token
+        $this->postJson('/api/device-token', [
+            'device_token' => 'stale_uninstalled_fcm_token_1234567890',
+            'device_type' => 'android',
+            'device_name' => 'Old Phone',
+        ])->assertOk()->assertJsonPath('fcm_configured', true);
+
+        $this->assertSame(2, DeviceToken::where('user_id', $admin->id)->count());
+
+        // 3. Incoming Website/Facebook lead automatically dispatches FCM HTTP v1 push via NotificationSent listener
+        //    and prunes the UNREGISTERED 404 token!
+        $intakeKey = Setting::get('crm_intake_api_key', 'lits_crm_intake_2026');
+        $this->postJson('/api/webhooks/lead-intake', [
+            'name' => 'Instant FCM Lead',
+            'mobile' => '9876501234',
+            'source' => 'Facebook Lead Ads',
+        ], ['X-CRM-Webhook-Key' => $intakeKey])->assertCreated();
+
+        $this->assertDatabaseHas('device_tokens', [
+            'device_token' => 'live_vivo_fcm_token_abcdefghijklmnopqrstuvwxyz',
+        ]);
+        $this->assertDatabaseMissing('device_tokens', [
+            'device_token' => 'stale_uninstalled_fcm_token_1234567890',
+        ]);
+
+        // 4. POST /api/notifications/test-push delivers live test push
+        $this->postJson('/api/notifications/test-push')
+            ->assertOk()
+            ->assertJsonPath('status', true)
+            ->assertJsonPath('sent', 1);
+
+        // 5. DELETE /api/device-token unregisters cleanly on logout
+        $this->deleteJson('/api/device-token', [
+            'device_token' => 'live_vivo_fcm_token_abcdefghijklmnopqrstuvwxyz',
+        ])->assertOk();
+
+        $this->assertSame(0, DeviceToken::where('user_id', $admin->id)->count());
+        unset($loginRes);
     }
 }

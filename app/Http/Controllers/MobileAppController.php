@@ -39,16 +39,16 @@ class MobileAppController extends Controller
         $available = is_file($apkPath) && is_readable($apkPath);
         $sizeBytes = $available ? (int) filesize($apkPath) : 0;
 
-        $versionName = '1.3.0';
-        $versionCode = 5;
-        $releaseNotes = 'Mobile push & background notifications for New Leads, WhatsApp Replies, Lead Assignments, Follow-ups & Campaigns, plus full Notification Center and tap deep-linking.';
+        $versionName = '1.4.0';
+        $versionCode = 6;
+        $releaseNotes = 'Instant 1-second Firebase Cloud Messaging (FCM) push notifications (delivers even when app is closed or phone is locked) for New Leads, WhatsApp Replies, Lead Assignments, Follow-ups & Campaigns.';
         $downloadCount = 0;
         $forceUpdate = false;
 
         try {
             if (Schema::hasTable('settings')) {
-                $versionName = (string) (Setting::get('app_version_name', '1.3.0') ?: '1.3.0');
-                $versionCode = max(1, (int) Setting::get('app_version_code', 5));
+                $versionName = (string) (Setting::get('app_version_name', '1.4.0') ?: '1.4.0');
+                $versionCode = max(1, (int) Setting::get('app_version_code', 6));
                 $releaseNotes = (string) (Setting::get('app_release_notes', $releaseNotes) ?: $releaseNotes);
                 $downloadCount = max(0, (int) Setting::get('app_download_count', 0));
                 $forceUpdate = filter_var(Setting::get('app_force_update', '0'), FILTER_VALIDATE_BOOLEAN);
@@ -57,7 +57,7 @@ class MobileAppController extends Controller
             // Gracefully fall back to defaults if database is not yet initialized.
         }
 
-        $safeVersion = preg_replace('/[^A-Za-z0-9._-]/', '', $versionName) ?: '1.3.0';
+        $safeVersion = preg_replace('/[^A-Za-z0-9._-]/', '', $versionName) ?: '1.4.0';
 
         return [
             'available' => $available,
