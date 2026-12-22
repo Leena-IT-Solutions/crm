@@ -75,9 +75,16 @@ class WhatsAppWebhookController extends Controller
                                 $updates['delivered_at'] = now();
                             } elseif ($state === 'read') {
                                 $updates['read_at'] = now();
+                            } elseif ($state === 'failed') {
+                                $errObj = $statusItem['errors'][0] ?? [];
+                                $updates['error_message'] = trim(($errObj['code'] ?? '').' '.($errObj['title'] ?? '').': '.($errObj['error_data']['details'] ?? ''));
                             }
                             $log->update($updates);
                         }
+                    }
+
+                    if ($state === 'failed') {
+                        $turfBridge->forwardInboundMessage(['entry' => [['changes' => [['value' => ['statuses' => [$statusItem]]]]]]]);
                     }
                 }
 
