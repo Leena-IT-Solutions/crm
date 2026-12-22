@@ -115,6 +115,7 @@ class TurfOnboardingBridgeService
                 || str_starts_with($id, 'hrs_')
                 || str_starts_with($id, 'cmd_')
                 || str_starts_with($id, 'edit_')
+                || str_starts_with($id, 'menu_')
                 || str_starts_with($id, 'pick_turf_')
                 || in_array($id, ['use_suggested_name', 'keep_current_name'], true)
             ) {
