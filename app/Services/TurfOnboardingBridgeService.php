@@ -47,6 +47,10 @@ class TurfOnboardingBridgeService
 
         $endpoint = $this->platformBaseUrl().'/api/webhooks/whatsapp-onboarding/invite';
         $templateName = trim((string) Setting::get('whatsapp_onboarding_template', ''));
+        if ($templateName === 'turf_partner_welcome') {
+            // Let TurfBooking pick its APPROVED UTILITY template (turf_account_verification) automatically to avoid #131049 marketing caps
+            $templateName = '';
+        }
 
         try {
             $payload = array_merge($this->whatsappCredentialsPayload(), [
@@ -131,7 +135,7 @@ class TurfOnboardingBridgeService
             ?? ''
         )));
 
-        foreach (['turf', 'onboard', 'update turf', 'edit turf', 'manage turf', 'box cricket', 'register turf', 'list turf', 'start in english', 'हिन्दी में शुरू', 'मराठीत सुरू', 'choose language', 'टर्फ', 'बॉक्स क्रिकेट', 'ટર્ફ'] as $kw) {
+        foreach (['turf', 'onboard', 'confirm venue details', 'main menu', 'update turf', 'edit turf', 'manage turf', 'box cricket', 'register turf', 'list turf', 'start in english', 'हिन्दी में शुरू', 'मराठीत सुरू', 'choose language', 'टर्फ', 'बॉक्स क्रिकेट', 'ટર્ફ'] as $kw) {
             if ($text !== '' && str_contains($text, $kw)) {
                 return true;
             }
