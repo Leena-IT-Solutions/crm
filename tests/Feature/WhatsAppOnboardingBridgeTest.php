@@ -59,6 +59,7 @@ class WhatsAppOnboardingBridgeTest extends TestCase
             return $req->url() === 'https://turf.infoleena.com/api/webhooks/whatsapp-onboarding/invite'
                 && $req->header('X-CRM-Webhook-Key')[0] === 'lits_crm_intake_2026'
                 && $req['mobile'] === '9820998877'
+                && $req['use_template_first'] === true
                 && $req['whatsapp_phone_number_id'] === '1235536072981098';
         });
 

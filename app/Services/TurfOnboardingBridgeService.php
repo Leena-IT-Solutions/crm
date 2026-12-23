@@ -53,7 +53,7 @@ class TurfOnboardingBridgeService
                 'mobile' => $mobile,
                 'name' => $client->name,
                 'language' => $language,
-                'use_template_first' => $useTemplateFirst && $templateName !== '',
+                'use_template_first' => $useTemplateFirst,
                 'template_name' => $templateName !== '' ? $templateName : null,
             ]);
 
